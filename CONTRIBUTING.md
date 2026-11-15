@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Node.js 22 or 24
+- Node.js 20 or newer (CI tests 20, 22, and 24)
 - pnpm 10
 
 ## Setup

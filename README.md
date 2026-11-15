@@ -33,6 +33,8 @@ pnpm add -D @diff-cov/vitest # optional: Vitest reporter
 pnpm add -D @diff-cov/jest # optional: Jest reporter
 ```
 
+Requires Node.js 20 or newer.
+
 The CLI installs a `diff-cov` binary. Without installing:
 
 ```bash
