@@ -23,12 +23,14 @@ Only lines added on the head side of the diff count. A modified line is a `-old`
 | `@diff-cov/core`   | Git diff, coverage parsers, intersection, thresholds. No CLI, no runner dependency. |
 | `@diff-cov/cli`    | `diff-cov` binary for pre-push hooks and CI.                                        |
 | `@diff-cov/vitest` | Vitest 4 reporter that uses the in-memory coverage map.                             |
+| `@diff-cov/jest`   | Jest 29/30 reporter that uses Jest's in-memory coverage map.                        |
 
 ## Install
 
 ```bash
 pnpm add -D @diff-cov/cli
 pnpm add -D @diff-cov/vitest # optional: Vitest reporter
+pnpm add -D @diff-cov/jest # optional: Jest reporter
 ```
 
 The CLI installs a `diff-cov` binary. Without installing:
@@ -117,6 +119,29 @@ The reporter is report-only by default. To enforce the threshold:
 new DiffCovReporter({ threshold: 90, failOnError: true })
 ```
 
+The string form also works; Vitest loads and instantiates the reporter:
+
+```ts
+reporters: ['default', ['@diff-cov/vitest', { threshold: 90, failOnError: true }]]
+```
+
+## Jest reporter
+
+```js
+// jest.config.js
+module.exports = {
+  collectCoverageFrom: ['src/**/*.{js,ts,tsx}'],
+  reporters: ['default', ['@diff-cov/jest', { threshold: 90, failOnError: true }]],
+}
+```
+
+Jest instantiates the reporter from the package name, so there is no `new` in the
+config. It reads `results.coverageMap`, not an lcov file. `collectCoverageFrom`
+makes untested files appear with zero hits.
+
+It is report-only by default. `failOnError: true` sets a non-zero exit code when
+the threshold fails. Supports Jest 29 and 30.
+
 ## Configuration
 
 No config is required. The defaults are:
@@ -183,7 +208,7 @@ src/api/client.ts
 
 ## Limitations
 
-- Vitest 4 only, for now. Jest is not wired up.
+- Vitest 4 and Jest 29/30 reporters. Jest 28 and older are not supported.
 - Line coverage only. Branch coverage of changed lines is a separate metric.
 - Multi-line statements are attributed to their opening line by the coverage tool. A change that only touches a continuation line may be counted as uninstrumented.
 - The coverage report must refer to the same source revision as the diff. The CLI checks report freshness; the reporter always uses the in-memory map.

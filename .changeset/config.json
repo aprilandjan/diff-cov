@@ -7,5 +7,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["diff-cov-example-vitest-app"]
+  "ignore": ["diff-cov-example-vitest-app", "diff-cov-example-jest-app"]
 }

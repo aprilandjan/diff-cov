@@ -22,8 +22,8 @@ pnpm test
 pnpm build
 ```
 
-CI runs the same checks on Node 22 and 24, plus lcov and Cobertura smoke tests
-against `examples/vitest-app`.
+CI runs the same checks on Node 22 and 24, plus lcov/Cobertura smoke tests
+against `examples/vitest-app` and a Jest smoke test against `examples/jest-app`.
 
 ## Git hooks
 
