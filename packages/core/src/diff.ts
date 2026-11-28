@@ -46,6 +46,11 @@ function unquoteGitPath(path: string): string {
   })
 }
 
+function parseGitPath(payload: string): string {
+  // Unquoted paths with spaces are followed by a tab in `---`/`+++` lines.
+  return unquoteGitPath(payload.endsWith('\t') ? payload.slice(0, -1) : payload)
+}
+
 interface MutableFile {
   path: string
   oldPath?: string
@@ -96,7 +101,7 @@ export function parseDiff(patch: string): ChangedFile[] {
       continue
     }
     if (line.startsWith('+++ ')) {
-      const raw = unquoteGitPath(line.slice(4))
+      const raw = parseGitPath(line.slice(4))
       if (raw === '/dev/null') {
         current.deleted = true
       } else {
