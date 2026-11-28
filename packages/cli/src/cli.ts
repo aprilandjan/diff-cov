@@ -1,7 +1,24 @@
 import { Command, Option } from 'commander'
+import type { BaseSpec, Scope, Severity } from '@diff-cov/core'
+import { lintAdapters } from './lint/adapters.js'
+import { runLint } from './lint/run.js'
 import { exitCodeFor, run, type CliOptions } from './run.js'
 
 declare const __DIFF_COV_VERSION__: string
+
+interface LintCliOptions {
+  base?: string
+  scope?: string
+  severity?: string
+  failOn?: string
+  input?: string
+  linterArg: string[]
+  cwd: string
+  json?: boolean
+  github?: boolean
+  color: boolean
+  verbose?: boolean
+}
 
 function collect(value: string, previous: string[]): string[] {
   return [...previous, value]
@@ -13,11 +30,65 @@ function parseNumber(value: string): number {
   return parsed
 }
 
+function handleError(error: unknown, verbose: boolean | undefined): void {
+  const code = exitCodeFor(error)
+  const message = error instanceof Error ? error.message : String(error)
+  process.stderr.write(`diff-cov: ${message}\n`)
+  if (verbose && error instanceof Error && error.stack) {
+    process.stderr.write(`${error.stack}\n`)
+  }
+  process.exitCode = code
+}
+
+function addLintCommand(program: Command, name: 'oxlint' | 'eslint'): void {
+  program
+    .command(name)
+    .description(`Report ${name} findings on changed lines.`)
+    .option('--base <ref>', 'base ref, "stable" (default), "auto", a ref, or "all"')
+    .addOption(new Option('--scope <scope>', 'diff scope').choices(['committed', 'worktree']))
+    .addOption(
+      new Option('--severity <level>', 'minimum reported severity').choices(['error', 'warning']),
+    )
+    .addOption(
+      new Option('--fail-on <level>', 'minimum blocking severity').choices([
+        'error',
+        'warning',
+        'none',
+      ]),
+    )
+    .option('--input <path>', 'read an existing report instead of running the linter')
+    .option('--linter-arg <arg>', 'extra linter argument (repeatable)', collect, [])
+    .option('--cwd <dir>', 'working directory', process.cwd())
+    .option('--json', 'print JSON instead of text')
+    .option('--github', 'emit GitHub Actions annotations')
+    .option('--no-color', 'disable color')
+    .option('--verbose', 'print extra diagnostics')
+    .action(async (options: LintCliOptions) => {
+      try {
+        process.exitCode = await runLint({
+          cwd: options.cwd,
+          adapter: lintAdapters[name],
+          base: options.base as BaseSpec | 'all' | undefined,
+          scope: options.scope as Scope | undefined,
+          severity: options.severity as Severity | undefined,
+          failOn: options.failOn as Severity | 'none' | undefined,
+          input: options.input,
+          args: options.linterArg,
+          json: options.json,
+          github: options.github,
+          color: options.color,
+        })
+      } catch (error) {
+        handleError(error, options.verbose)
+      }
+    })
+}
+
 export function createProgram(): Command {
   const program = new Command()
   program
     .name('diff-cov')
-    .description('Line coverage of the lines a git diff adds or modifies.')
+    .description('Diff-scoped quality checks.')
     .version(__DIFF_COV_VERSION__)
     .option('--cwd <dir>', 'working directory', process.cwd())
     .option('--config <path>', 'config file')
@@ -37,22 +108,25 @@ export function createProgram(): Command {
     .option('--report <path>', 'write a JSON report')
     .option('--no-color', 'disable color')
     .option('--verbose', 'print extra diagnostics')
+    .action(async () => {
+      const options = program.opts<CliOptions>()
+      try {
+        process.exitCode = await run(options)
+      } catch (error) {
+        handleError(error, options.verbose)
+      }
+    })
+
+  // The lint subcommands reuse flag names from the coverage command. Without this,
+  // commander parses those flags on the parent and the subcommand never sees them.
+  program.enablePositionalOptions()
+  addLintCommand(program, 'oxlint')
+  addLintCommand(program, 'eslint')
   return program
 }
 
 export async function main(argv: string[] = process.argv): Promise<void> {
+  process.exitCode = undefined
   const program = createProgram()
   await program.parseAsync(argv)
-  const options = program.opts<CliOptions>()
-  try {
-    process.exitCode = await run(options)
-  } catch (error) {
-    const code = exitCodeFor(error)
-    const message = error instanceof Error ? error.message : String(error)
-    process.stderr.write(`diff-cov: ${message}\n`)
-    if (options.verbose && error instanceof Error && error.stack) {
-      process.stderr.write(`${error.stack}\n`)
-    }
-    process.exitCode = code
-  }
 }
