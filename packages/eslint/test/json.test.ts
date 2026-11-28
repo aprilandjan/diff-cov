@@ -75,4 +75,22 @@ describe('parseEslintJson', () => {
   it('returns an empty list for a non-array payload', () => {
     expect(parseEslintJson({}, { cwd: '/repo' })).toEqual([])
   })
+
+  it('normalizes an endLine below startLine', () => {
+    const input = [
+      {
+        filePath: '/repo/src/a.ts',
+        messages: [
+          {
+            ruleId: 'no-console',
+            severity: 2,
+            message: 'm',
+            line: 5,
+            endLine: 0,
+          },
+        ],
+      },
+    ]
+    expect(parseEslintJson(input, { cwd: '/repo' })[0]?.endLine).toBe(5)
+  })
 })

@@ -102,6 +102,60 @@ describe('parseOxlintSarif', () => {
     expect(parseOxlintSarif(input)[0]?.endLine).toBe(4)
   })
 
+  it('normalizes an endLine below startLine', () => {
+    const input = {
+      runs: [
+        {
+          results: [
+            {
+              ruleId: 'r',
+              message: { text: 'm' },
+              locations: [
+                {
+                  physicalLocation: {
+                    artifactLocation: { uri: 'a.ts' },
+                    region: { startLine: 5, endLine: 0 },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    expect(parseOxlintSarif(input)[0]?.endLine).toBe(5)
+  })
+
+  it('creates one finding per location', () => {
+    const input = {
+      runs: [
+        {
+          results: [
+            {
+              ruleId: 'r',
+              message: { text: 'm' },
+              locations: [
+                {
+                  physicalLocation: {
+                    artifactLocation: { uri: 'a.ts' },
+                    region: { startLine: 1 },
+                  },
+                },
+                {
+                  physicalLocation: {
+                    artifactLocation: { uri: 'a.ts' },
+                    region: { startLine: 2 },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    expect(parseOxlintSarif(input).map((finding) => finding.startLine)).toEqual([1, 2])
+  })
+
   it('treats missing or unknown levels as warnings', () => {
     const input = {
       runs: [

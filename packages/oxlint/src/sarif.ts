@@ -58,7 +58,10 @@ export function parseOxlintSarif(input: unknown): Finding[] {
         const finding: Finding = {
           file: normalizeSarifUri(uri),
           startLine: region.startLine,
-          endLine: region.endLine ?? region.startLine,
+          endLine:
+            typeof region.endLine === 'number' && region.endLine >= region.startLine
+              ? region.endLine
+              : region.startLine,
           rule,
           severity,
           message,

@@ -17,7 +17,7 @@ export interface CollectOptions {
   command?: AdapterCommand
 }
 
-export function parse(content: string): Finding[] {
+export function parse(content: string, _options?: { cwd: string }): Finding[] {
   try {
     return parseOxlintSarif(JSON.parse(content))
   } catch {
