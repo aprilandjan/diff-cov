@@ -16,7 +16,7 @@ export function formatJson(findings: Finding[], summary: LintSummary): string {
 }
 
 export function formatGithub(findings: Finding[]): string {
-  return findings
+  const output = findings
     .map((finding) => {
       const level = finding.severity === 'error' ? 'error' : 'warning'
       const endLine = finding.endLine ?? finding.startLine
@@ -25,6 +25,7 @@ export function formatGithub(findings: Finding[]): string {
       return `::${level} file=${finding.file},line=${finding.startLine},endLine=${endLine},col=${column},endColumn=${endColumn}::${finding.message} (${finding.rule})`
     })
     .join('\n')
+  return output ? `${output}\n` : ''
 }
 
 export function formatText(

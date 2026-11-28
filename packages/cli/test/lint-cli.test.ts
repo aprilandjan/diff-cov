@@ -97,6 +97,29 @@ describe('lint subcommands', () => {
     expect(stdout.output()).toContain('src/a.ts:3:1')
   })
 
+  it('emits GitHub annotations with a trailing newline', async () => {
+    const root = await makeRepo()
+    const input = join(root, 'report.sarif')
+    await writeFile(input, sarif, 'utf8')
+    const stdout = captureStdout()
+
+    await main([
+      'node',
+      'diff-cov',
+      'oxlint',
+      '--base',
+      'all',
+      '--cwd',
+      root,
+      '--input',
+      input,
+      '--github',
+    ])
+
+    expect(process.exitCode).toBe(1)
+    expect(stdout.output()).toMatch(/::error .*\n$/)
+  })
+
   it('runs the eslint subcommand without failing in advisory mode', async () => {
     const root = await makeRepo()
     const input = join(root, 'report.json')
