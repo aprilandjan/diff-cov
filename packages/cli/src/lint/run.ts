@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import {
   DiffCovError,
   buildChangedLineIndex,
@@ -84,6 +85,8 @@ export async function runLint(options: LintRunOptions): Promise<number> {
     const inputPath = isAbsolute(options.input) ? options.input : resolve(startCwd, options.input)
     inputContent = await readFile(inputPath, 'utf8')
   }
+  const inputFindings =
+    inputContent === null ? null : options.adapter.parse(inputContent, { cwd: root })
 
   if (effectiveBase !== 'all' && changedFiles.length === 0) {
     if (options.json) {
@@ -96,8 +99,8 @@ export async function runLint(options: LintRunOptions): Promise<number> {
   }
 
   let findings: Finding[]
-  if (inputContent !== null) {
-    findings = options.adapter.parse(inputContent, { cwd: root })
+  if (inputFindings !== null) {
+    findings = inputFindings
   } else {
     findings = await options.adapter.collect({ cwd: root, args: options.args })
   }
@@ -166,5 +169,27 @@ function emptySummary(scope: Scope, resolvedBase: ResolvedBase | null): LintSumm
 
 function toRepoPath(root: string, file: string): string {
   const absolute = isAbsolute(file) ? file : resolve(root, file)
-  return relative(root, absolute).split(sep).join('/')
+  return relative(normalizePath(root), normalizePath(absolute)).split(sep).join('/')
+}
+
+function normalizePath(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    // Resolve the deepest existing ancestor so a missing file still yields a
+    // canonical path (macOS exposes /var as a symlink to /private/var).
+    let current = path
+    const suffix: string[] = []
+    while (true) {
+      const parent = dirname(current)
+      if (parent === current) return path
+      suffix.unshift(basename(current))
+      current = parent
+      try {
+        return join(realpathSync(current), ...suffix)
+      } catch {
+        // keep walking up
+      }
+    }
+  }
 }

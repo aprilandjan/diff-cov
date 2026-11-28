@@ -199,6 +199,18 @@ describe('lint subcommands', () => {
     expect(stderr).toHaveBeenCalled()
   })
 
+  it('validates input content before the no-changes shortcut', async () => {
+    const root = await makeRepo()
+    const input = join(root, 'bad.sarif')
+    await writeFile(input, 'not json', 'utf8')
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+
+    await main(['node', 'diff-cov', 'oxlint', '--base', 'HEAD', '--cwd', root, '--input', input])
+
+    expect(process.exitCode).toBe(2)
+    expect(stderr).toHaveBeenCalled()
+  })
+
   it('exits 2 when the input file is missing', async () => {
     const root = await makeRepo()
     const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)

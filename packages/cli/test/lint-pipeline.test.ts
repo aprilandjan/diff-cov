@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runGit } from '@diff-cov/core'
 import { main } from '../src/cli.js'
@@ -57,6 +58,10 @@ function sarifFor(file: string, lines: number[]): string {
 
 function sarif(lines: number[]): string {
   return sarifFor('src/a.ts', lines)
+}
+
+function sarifForFileUri(file: string, lines: number[]): string {
+  return sarifFor(pathToFileURL(file).href, lines)
 }
 
 function eslintJson(root: string, lines: number[]): string {
@@ -158,6 +163,31 @@ describe('lint pipeline', () => {
 
     expect(process.exitCode).toBe(1)
     expect(stdout.output()).toContain('src dir/a b.ts:2')
+  })
+
+  it('matches an absolute file URI for the changed file', async () => {
+    const root = await makeRepo()
+    await write(root, 'src/a.ts', 'line1\nline2\nline3\n')
+    const input = join(root, 'report.sarif')
+    await writeFile(input, sarifForFileUri(join(root, 'src/a.ts'), [3]), 'utf8')
+    const stdout = captureStdout()
+
+    await main([
+      'node',
+      'diff-cov',
+      'oxlint',
+      '--base',
+      'HEAD',
+      '--scope',
+      'worktree',
+      '--cwd',
+      root,
+      '--input',
+      input,
+    ])
+
+    expect(process.exitCode).toBe(1)
+    expect(stdout.output()).toContain('src/a.ts:3')
   })
 
   it('reports every finding with base all', async () => {
