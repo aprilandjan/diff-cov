@@ -1,3 +1,4 @@
+import pc from 'picocolors'
 import type { Finding } from '@diff-cov/core'
 
 export interface LintSummary {
@@ -15,6 +16,14 @@ export function formatJson(findings: Finding[], summary: LintSummary): string {
   return JSON.stringify({ findings, summary }, null, 2)
 }
 
+function escapeData(value: string): string {
+  return value.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
+}
+
+function escapeProperty(value: string): string {
+  return escapeData(value).replace(/:/g, '%3A').replace(/,/g, '%2C')
+}
+
 export function formatGithub(findings: Finding[]): string {
   const output = findings
     .map((finding) => {
@@ -22,7 +31,9 @@ export function formatGithub(findings: Finding[]): string {
       const endLine = finding.endLine ?? finding.startLine
       const column = finding.startColumn ?? 1
       const endColumn = finding.endColumn ?? column
-      return `::${level} file=${finding.file},line=${finding.startLine},endLine=${endLine},col=${column},endColumn=${endColumn}::${finding.message} (${finding.rule})`
+      const file = escapeProperty(finding.file)
+      const message = escapeData(`${finding.message} (${finding.rule})`)
+      return `::${level} file=${file},line=${finding.startLine},endLine=${endLine},col=${column},endColumn=${endColumn}::${message}`
     })
     .join('\n')
   return output ? `${output}\n` : ''
@@ -34,9 +45,15 @@ export function formatText(
   options: { color: boolean; changedFiles: number; suppressed: number },
 ): string {
   const lines: string[] = []
+  const paint = (severity: Finding['severity'], text: string) => {
+    if (!options.color) return text
+    return severity === 'error' ? pc.red(text) : pc.yellow(text)
+  }
   for (const finding of findings) {
     const location = `${finding.file}:${finding.startLine}:${finding.startColumn ?? 1}`
-    lines.push(`${location}  ${finding.severity}  ${finding.message}  ${finding.rule}`)
+    lines.push(
+      `${location}  ${paint(finding.severity, finding.severity)}  ${finding.message}  ${finding.rule}`,
+    )
   }
 
   const errors = findings.filter((finding) => finding.severity === 'error').length

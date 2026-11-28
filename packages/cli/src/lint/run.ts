@@ -16,7 +16,7 @@ import {
   type Scope,
   type Severity,
 } from '@diff-cov/core'
-import { formatGithub, formatJson, formatText } from './format.js'
+import { formatGithub, formatJson, formatText, type LintSummary } from './format.js'
 
 export interface LintAdapter {
   name: string
@@ -36,6 +36,7 @@ export interface LintRunOptions {
   json?: boolean
   github?: boolean
   color: boolean
+  verbose?: boolean
 }
 
 export async function runLint(options: LintRunOptions): Promise<number> {
@@ -65,9 +66,28 @@ export async function runLint(options: LintRunOptions): Promise<number> {
     }
   }
 
+  if (options.verbose) {
+    process.stderr.write(
+      `diff-cov lint: base=${effectiveBase} scope=${scope} severity=${severity} failOn=${failOn}\n`,
+    )
+    for (const warning of resolvedBase?.warnings ?? []) {
+      process.stderr.write(`diff-cov lint: warning: ${warning}\n`)
+    }
+  }
+
+  if (options.github && fallbackWarning) {
+    process.stderr.write(`diff-cov lint: warning: ${fallbackWarning}\n`)
+  }
+
+  let inputContent: string | null = null
+  if (options.input) {
+    const inputPath = isAbsolute(options.input) ? options.input : resolve(startCwd, options.input)
+    inputContent = await readFile(inputPath, 'utf8')
+  }
+
   if (effectiveBase !== 'all' && changedFiles.length === 0) {
     if (options.json) {
-      const summary = emptySummary(scope)
+      const summary = emptySummary(scope, resolvedBase)
       process.stdout.write(`${formatJson([], summary)}\n`)
     } else if (!options.github) {
       process.stdout.write('\n✔ no changed lines; nothing to check.\n')
@@ -76,10 +96,8 @@ export async function runLint(options: LintRunOptions): Promise<number> {
   }
 
   let findings: Finding[]
-  if (options.input) {
-    const inputPath = isAbsolute(options.input) ? options.input : resolve(startCwd, options.input)
-    const content = await readFile(inputPath, 'utf8')
-    findings = options.adapter.parse(content, { cwd: root })
+  if (inputContent !== null) {
+    findings = options.adapter.parse(inputContent, { cwd: root })
   } else {
     findings = await options.adapter.collect({ cwd: root, args: options.args })
   }
@@ -133,20 +151,11 @@ export async function runLint(options: LintRunOptions): Promise<number> {
   return hasBlockingFindings(reported, failOn) ? 1 : 0
 }
 
-function emptySummary(scope: Scope): {
-  base: null
-  mergeBase: null
-  commits: 0
-  scope: Scope
-  changedFiles: 0
-  findings: 0
-  blocking: 0
-  warning: null
-} {
+function emptySummary(scope: Scope, resolvedBase: ResolvedBase | null): LintSummary {
   return {
-    base: null,
-    mergeBase: null,
-    commits: 0,
+    base: resolvedBase?.ref ?? null,
+    mergeBase: resolvedBase?.mergeBase ?? null,
+    commits: resolvedBase?.distance ?? 0,
     scope,
     changedFiles: 0,
     findings: 0,

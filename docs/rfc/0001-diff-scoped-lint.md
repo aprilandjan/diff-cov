@@ -200,6 +200,8 @@ the change touches is reported, even if the finding predates the change.
 | `--fail-on`  | `error`   | Minimum severity that makes the process exit 1 |
 
 `--fail-on none` reports without failing. `--fail-on warning` blocks warnings too.
+`--fail-on` is applied to the reported set, so a finding hidden by `--severity`
+cannot block the process.
 
 Exit codes:
 
@@ -384,7 +386,7 @@ script:
 Scheduled inventory runs use `all` and report-only mode:
 
 ```bash
-diff-cov oxlint --base all --fail-on none --report lint-full.json
+diff-cov oxlint --base all --fail-on none --json > lint-full.json
 ```
 
 ## Edge cases

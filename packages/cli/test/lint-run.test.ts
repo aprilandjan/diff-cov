@@ -105,6 +105,25 @@ describe('runLint', () => {
     expect(stdout.output()).toContain('src/a.ts:3')
   })
 
+  it('does not block on warnings hidden by severity', async () => {
+    const root = await makeRepo()
+    await write(root, 'src/a.ts', 'line1\nline2\n')
+    const stdout = captureStdout()
+
+    const code = await runLint({
+      cwd: root,
+      adapter: fakeAdapter([finding(2, 'warning')]),
+      base: 'HEAD',
+      scope: 'worktree',
+      severity: 'error',
+      failOn: 'warning',
+      color: false,
+    })
+
+    expect(code).toBe(0)
+    expect(stdout.output()).not.toContain('src/a.ts:2')
+  })
+
   it('does not fail with failOn none', async () => {
     const root = await makeRepo()
     await write(root, 'src/a.ts', 'line1\nline2\n')

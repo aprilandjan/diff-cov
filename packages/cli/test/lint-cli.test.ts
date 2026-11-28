@@ -120,6 +120,41 @@ describe('lint subcommands', () => {
     expect(stdout.output()).toMatch(/::error .*\n$/)
   })
 
+  it('honors shared flags placed before the subcommand', async () => {
+    const root = await makeRepo()
+    const input = join(root, 'report.sarif')
+    await writeFile(input, sarif, 'utf8')
+    const stdout = captureStdout()
+
+    await main([
+      'node',
+      'diff-cov',
+      '--json',
+      '--base',
+      'all',
+      '--cwd',
+      root,
+      'oxlint',
+      '--input',
+      input,
+    ])
+
+    expect(process.exitCode).toBe(1)
+    const output = JSON.parse(stdout.output()) as {
+      findings: Array<{ file: string; startLine: number }>
+    }
+    expect(output.findings[0]).toMatchObject({ file: 'src/a.ts', startLine: 3 })
+  })
+
+  it('exits 2 for an invalid option value', async () => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+
+    await main(['node', 'diff-cov', 'oxlint', '--severity', 'bogus'])
+
+    expect(process.exitCode).toBe(2)
+    expect(stderr).toHaveBeenCalled()
+  })
+
   it('runs the eslint subcommand without failing in advisory mode', async () => {
     const root = await makeRepo()
     const input = join(root, 'report.json')
@@ -142,6 +177,26 @@ describe('lint subcommands', () => {
 
     expect(process.exitCode).toBe(0)
     expect(stdout.output()).toContain('src/a.ts:3:1')
+  })
+
+  it('validates --input before the no-changes shortcut', async () => {
+    const root = await makeRepo()
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+
+    await main([
+      'node',
+      'diff-cov',
+      'oxlint',
+      '--base',
+      'HEAD',
+      '--cwd',
+      root,
+      '--input',
+      join(root, 'missing.sarif'),
+    ])
+
+    expect(process.exitCode).toBe(2)
+    expect(stderr).toHaveBeenCalled()
   })
 
   it('exits 2 when the input file is missing', async () => {

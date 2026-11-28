@@ -32,7 +32,7 @@ function captureStdout(): { write: ReturnType<typeof vi.spyOn>; output: () => st
   return { write, output: () => text }
 }
 
-function sarif(lines: number[]): string {
+function sarifFor(file: string, lines: number[]): string {
   return JSON.stringify({
     version: '2.1.0',
     runs: [
@@ -44,7 +44,7 @@ function sarif(lines: number[]): string {
           locations: [
             {
               physicalLocation: {
-                artifactLocation: { uri: 'src/a.ts' },
+                artifactLocation: { uri: file },
                 region: { startLine: line },
               },
             },
@@ -53,6 +53,25 @@ function sarif(lines: number[]): string {
       },
     ],
   })
+}
+
+function sarif(lines: number[]): string {
+  return sarifFor('src/a.ts', lines)
+}
+
+function eslintJson(root: string, lines: number[]): string {
+  return JSON.stringify([
+    {
+      filePath: join(root, 'src/a.ts'),
+      messages: lines.map((line) => ({
+        ruleId: 'no-console',
+        severity: 2,
+        message: `problem ${line}`,
+        line,
+        column: 1,
+      })),
+    },
+  ])
 }
 
 describe('lint pipeline', () => {
@@ -85,6 +104,60 @@ describe('lint pipeline', () => {
     expect(process.exitCode).toBe(1)
     expect(stdout.output()).toContain('src/a.ts:3')
     expect(stdout.output()).not.toContain('src/a.ts:1')
+  })
+
+  it('filters ESLint JSON findings through the same pipeline', async () => {
+    const root = await makeRepo()
+    await write(root, 'src/a.ts', 'line1\nline2\nline3\n')
+    const input = join(root, 'report.json')
+    await writeFile(input, eslintJson(root, [1, 3]), 'utf8')
+    const stdout = captureStdout()
+
+    await main([
+      'node',
+      'diff-cov',
+      'eslint',
+      '--base',
+      'HEAD',
+      '--scope',
+      'worktree',
+      '--cwd',
+      root,
+      '--input',
+      input,
+    ])
+
+    expect(process.exitCode).toBe(1)
+    expect(stdout.output()).toContain('src/a.ts:3')
+    expect(stdout.output()).not.toContain('src/a.ts:1')
+  })
+
+  it('matches findings in a path containing spaces', async () => {
+    const root = await makeRepo()
+    await write(root, 'src dir/a b.ts', 'line1\n')
+    await runGit(root, ['add', '-A'])
+    await runGit(root, ['commit', '-m', 'add spaced file'])
+    await write(root, 'src dir/a b.ts', 'line1\nline2\n')
+    const input = join(root, 'report.sarif')
+    await writeFile(input, sarifFor('src dir/a b.ts', [2]), 'utf8')
+    const stdout = captureStdout()
+
+    await main([
+      'node',
+      'diff-cov',
+      'oxlint',
+      '--base',
+      'HEAD',
+      '--scope',
+      'worktree',
+      '--cwd',
+      root,
+      '--input',
+      input,
+    ])
+
+    expect(process.exitCode).toBe(1)
+    expect(stdout.output()).toContain('src dir/a b.ts:2')
   })
 
   it('reports every finding with base all', async () => {
