@@ -176,6 +176,32 @@ describe('runLint', () => {
     expect(stdout.output()).toContain('src/a.ts:1')
   })
 
+  it('counts untracked files as fully changed in worktree scope', async () => {
+    const root = await makeRepo()
+    await write(root, 'src/b.ts', 'line1\nline2\n')
+    const stdout = captureStdout()
+
+    const code = await runLint({
+      cwd: root,
+      adapter: fakeAdapter([
+        {
+          file: 'src/b.ts',
+          startLine: 2,
+          endLine: 2,
+          rule: 'no-console',
+          severity: 'error',
+          message: 'problem',
+        },
+      ]),
+      base: 'HEAD',
+      scope: 'worktree',
+      color: false,
+    })
+
+    expect(code).toBe(1)
+    expect(stdout.output()).toContain('src/b.ts:2')
+  })
+
   it('falls back to all findings when the repository has no remote', async () => {
     const root = await makeRepo()
     const stdout = captureStdout()
