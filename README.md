@@ -1,10 +1,16 @@
 # DiffCov
 
-Line coverage for the lines a git diff adds or modifies.
+Diff-scoped quality checks for the lines a git diff adds or modifies.
 
-DiffCov reads the coverage report your test runner already produces, intersects it with the lines a change introduces, and fails when those lines fall below a threshold. It is built for the commit and push workflow: a pre-push hook, a Vitest reporter, or a CI step.
+DiffCov intersects a change with the checks your project already runs. For tests,
+it reads the coverage report and fails when changed lines fall below a threshold.
+For lint, it runs oxlint or ESLint, keeps only findings that cover changed lines,
+and fails on the configured severity. It is built for the commit and push
+workflow: a pre-push hook or a CI step.
 
-> Status: early. Vitest 4 and lcov/Cobertura reports are supported. The metric is specified in [docs/metric.md](docs/metric.md).
+> Status: early. Vitest 4, Jest 29/30, lcov, Cobertura, oxlint and ESLint are
+> supported. The coverage metric is specified in [docs/metric.md](docs/metric.md);
+> the lint design is in [RFC 0001](docs/rfc/0001-diff-scoped-lint.md).
 
 ## Why not total coverage?
 
@@ -18,12 +24,14 @@ Only lines added on the head side of the diff count. A modified line is a `-old`
 
 ## Packages
 
-| Package            | Purpose                                                                             |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| `@diff-cov/core`   | Git diff, coverage parsers, intersection, thresholds. No CLI, no runner dependency. |
-| `@diff-cov/cli`    | `diff-cov` binary for pre-push hooks and CI.                                        |
-| `@diff-cov/vitest` | Vitest 4 reporter that uses the in-memory coverage map.                             |
-| `@diff-cov/jest`   | Jest 29/30 reporter that uses Jest's in-memory coverage map.                        |
+| Package            | Purpose                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| `@diff-cov/core`   | Git diff, coverage parsers, finding intersection, thresholds. No CLI, no runner dependency.   |
+| `@diff-cov/cli`    | `diff-cov` binary for pre-push hooks and CI, including the `oxlint` and `eslint` subcommands. |
+| `@diff-cov/oxlint` | Oxlint adapter. Runs `oxlint --format sarif` and normalizes findings.                         |
+| `@diff-cov/eslint` | ESLint adapter. Runs `eslint --format json` and normalizes findings.                          |
+| `@diff-cov/vitest` | Vitest 4 reporter that uses the in-memory coverage map.                                       |
+| `@diff-cov/jest`   | Jest 29/30 reporter that uses Jest's in-memory coverage map.                                  |
 
 ## Install
 
@@ -34,6 +42,10 @@ pnpm add -D @diff-cov/jest # optional: Jest reporter
 ```
 
 Requires Node.js 20 or newer.
+
+`@diff-cov/cli` includes both lint adapters. The project still needs its own
+`oxlint` or `eslint` binary; the adapter resolves `node_modules/.bin/<tool>`,
+then the tool on `PATH`, then `npx`.
 
 The CLI installs a `diff-cov` binary. Without installing:
 
@@ -79,6 +91,40 @@ Exit codes:
 `0`. Use it in a pre-commit hook while the gate is being rolled out; keep the
 blocking check in CI or pre-push.
 
+## Diff-scoped lint
+
+Run the linter over the whole project, but report only findings whose range
+covers a line the change adds or modifies.
+
+```bash
+diff-cov oxlint --base stable --scope worktree --fail-on error
+diff-cov eslint --base stable --scope worktree --fail-on error
+```
+
+Local pre-push uses `--scope worktree` (committed, staged, unstaged and untracked
+changes). CI uses `--scope committed` with the pull request base SHA:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- run: pnpm exec diff-cov oxlint \
+    --base "${{ github.event.pull_request.base.sha }}" \
+    --scope committed \
+    --fail-on error \
+    --github
+```
+
+`--severity` controls what is printed (`warning` by default). `--fail-on`
+controls the exit code (`error` by default; `warning` or `none` are also valid).
+`--base all` skips the diff filter; it still respects `--fail-on`.
+
+`--input <path>` reads an existing SARIF or ESLint JSON report instead of
+spawning the linter. This is the escape hatch for sharded CI jobs.
+
+Exit codes: `0` clean, `1` blocking findings, `2` usage or linter error. See
+[RFC 0001](docs/rfc/0001-diff-scoped-lint.md) for the full semantics.
+
 ## Base modes
 
 `auto` is the default.
@@ -91,6 +137,10 @@ blocking check in CI or pre-push.
 
 All three use merge-base semantics. The resolved base is printed. Run
 `git fetch` if the base ref is missing; DiffCov never fetches from a hook.
+
+The coverage command defaults to `auto`. The lint subcommands default to
+`stable`, because "this change" means the branch since it diverged from trunk,
+not just the commits the remote does not have yet.
 
 ## Vitest 4 reporter
 
@@ -216,6 +266,9 @@ src/api/client.ts
 - The coverage report must refer to the same source revision as the diff. The CLI checks report freshness; the reporter always uses the in-memory map.
 - A changed file absent from the report is skipped, not failed. Configure the coverage run to include it if you want it measured.
 - Generated bundles and source maps are not resolved. Vitest's built-in providers report source paths, which is what DiffCov expects.
+- Lint findings are matched by source range. A finding that starts outside the changed lines but spans them is still reported; a problem caused by a change elsewhere (a renamed export, a changed signature) is not.
+- Formatting a file makes every line a change. Keep formatter runs in their own commit.
+- Lint does not auto-fix. `--fix` rewrites the worktree and invalidates the diff.
 
 ## Contributing
 
