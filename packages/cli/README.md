@@ -1,50 +1,68 @@
 # @diff-cov/cli
 
-Line coverage for the lines a git diff adds or modifies, built for the commit
-and push workflow.
+Diff-scoped quality gates for tests and lint.
+
+Run the checks you already use and report only the results that cover the lines a
+change adds or modifies. Historical problems outside the diff do not block.
+
+## Install
 
 ```bash
 pnpm add -D @diff-cov/cli
-pnpm exec diff-cov
+
+# the checker you use
+pnpm add -D oxlint
+# or
+pnpm add -D eslint
 ```
 
-The package installs a `diff-cov` binary. With no arguments it reads
-`coverage/lcov.info`, uses the `auto` base, and applies a 90% threshold.
+The CLI includes both lint adapters. It does not install `oxlint` or `eslint`
+themselves. Requires Node.js 20 or newer.
 
-## Pre-push
-
-Generate coverage with your test runner, then:
+## Lint gate
 
 ```bash
+# local: everything since trunk, including uncommitted work
+pnpm exec diff-cov oxlint --base stable --scope worktree --fail-on error
+
+# ESLint
+pnpm exec diff-cov eslint --base stable --scope worktree --fail-on error
+```
+
+Pre-push:
+
+```sh
+# .husky/pre-push
+pnpm exec diff-cov oxlint --base stable --fail-on error
+```
+
+The linter scans the whole project; only findings whose range intersects a changed
+line are reported. `--severity` controls the report (`warning` by default),
+`--fail-on` controls the exit code (`error` by default; `warning` and `none` are
+also valid). `--input` reads an existing SARIF or ESLint JSON report.
+
+Defaults: `base=stable`, `scope=worktree`.
+
+## Coverage gate
+
+```bash
+pnpm exec vitest run --coverage   # or: pnpm exec jest --coverage
+pnpm exec diff-cov --threshold 90
+```
+
+Pre-push:
+
+```sh
 # .husky/pre-push
 pnpm exec diff-cov
 ```
 
-## Direct invocation
+Reads lcov or Cobertura. Defaults: `base=auto`, `scope=committed`, threshold 90,
+report `coverage/lcov.info`. Add `--scope worktree` to include uncommitted changes.
 
-```bash
-npx @diff-cov/cli
-npx @diff-cov/cli --base stable
-npx @diff-cov/cli --base origin/main
-npx @diff-cov/cli --base auto --threshold 90
-```
+## CI
 
-## Diff-scoped lint
-
-```bash
-diff-cov oxlint --base stable --scope worktree --fail-on error
-diff-cov eslint --base stable --scope worktree --fail-on error
-```
-
-The linter scans the whole project; only findings whose range intersects a
-changed line are reported. `--severity` controls the report (`warning` by
-default), `--fail-on` controls the exit code (`error` by default, or `warning` /
-`none`). `--base all` skips the diff filter and still respects `--fail-on`.
-
-`--input <path>` reads an existing SARIF (oxlint) or ESLint JSON report instead
-of spawning the linter.
-
-CI uses `--scope committed` with the pull request base SHA:
+Use the pull request base SHA and `--scope committed`:
 
 ```yaml
 - uses: actions/checkout@v4
@@ -57,32 +75,13 @@ CI uses `--scope committed` with the pull request base SHA:
     --github
 ```
 
-## Base modes
+## Documentation
 
-- `--base auto` (default): the closest remote-tracking ancestor. This answers
-  "what does the remote not have yet".
-- `--base stable`: the closest stable trunk (`main`, `master`, `develop`,
-  `release/*`). This answers "what did this branch change relative to trunk".
-- `--base <ref>`: diff from `merge-base(ref, HEAD)`.
-
-## Exit codes
-
-| Code | Meaning                                                              |
-| ---- | -------------------------------------------------------------------- |
-| `0`  | Passed, or no measurable changed lines                               |
-| `1`  | Below the threshold                                                  |
-| `2`  | Configuration, usage, or git error                                   |
-| `3`  | Coverage report missing, unreadable, or older than the changed files |
-
-## Coverage report
-
-The report is the source of truth. Only files present in the report are
-measured; changed files absent from the report are skipped. Reports can be lcov
-or Cobertura.
-
-`--advisory` reports a threshold failure but exits `0`. Use it while rolling
-out the gate; keep the blocking check in CI or pre-push.
-
-See the main repository README for configuration and the metric definition.
+- [Coverage gate](https://github.com/aprilandjan/diff-cov/blob/main/docs/coverage.md)
+- [Lint gate](https://github.com/aprilandjan/diff-cov/blob/main/docs/lint.md)
+- [CI guide](https://github.com/aprilandjan/diff-cov/blob/main/docs/ci.md)
+- [CLI reference](https://github.com/aprilandjan/diff-cov/blob/main/docs/cli.md)
+- [Configuration](https://github.com/aprilandjan/diff-cov/blob/main/docs/configuration.md)
+- [Troubleshooting](https://github.com/aprilandjan/diff-cov/blob/main/docs/troubleshooting.md)
 
 MIT licensed.

@@ -1,7 +1,7 @@
 {
   "name": "@diff-cov/core",
   "version": "0.3.0",
-  "description": "Compute line coverage of added and modified lines from a git diff.",
+  "description": "Git diff and changed-line primitives for diff-scoped quality checks.",
   "type": "module",
   "license": "MIT",
   "repository": {

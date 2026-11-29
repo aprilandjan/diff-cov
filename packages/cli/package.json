@@ -1,7 +1,7 @@
 {
   "name": "@diff-cov/cli",
   "version": "0.3.0",
-  "description": "Pre-push diff coverage gate for git and Vitest.",
+  "description": "Diff-scoped quality gates for tests and lint.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -16,11 +16,15 @@
   "keywords": [
     "coverage",
     "diff",
+    "lint",
+    "oxlint",
+    "eslint",
     "lcov",
     "cobertura",
     "vitest",
     "husky",
-    "pre-push"
+    "pre-push",
+    "pre-commit"
   ],
   "publishConfig": {
     "access": "public"

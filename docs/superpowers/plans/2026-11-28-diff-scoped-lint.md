@@ -2134,7 +2134,7 @@ diff-cov eslint --base stable --scope worktree --fail-on error
 ````
 
 The linter still scans the whole project; only findings whose range intersects the changed
-lines are reported. See [RFC 0001](docs/rfc/0001-diff-scoped-lint.md).
+lines are reported. See [RFC 0001](../../rfc/0001-diff-scoped-lint.md).
 
 ````
 

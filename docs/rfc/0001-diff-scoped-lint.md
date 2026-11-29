@@ -4,6 +4,9 @@
 - Date: 2026-11-28
 - Branch: `feat/diff-scoped-lint`
 
+> User documentation: [coverage](../coverage.md), [lint](../lint.md),
+> [CI](../ci.md), [CLI](../cli.md).
+
 ## Summary
 
 Add diff-scoped lint checks to diff-cov:

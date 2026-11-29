@@ -1,7 +1,7 @@
 {
   "name": "@diff-cov/jest",
   "version": "0.2.1",
-  "description": "Jest reporter for diff coverage.",
+  "description": "Legacy Jest 29/30 reporter for diff coverage.",
   "type": "module",
   "license": "MIT",
   "repository": {
