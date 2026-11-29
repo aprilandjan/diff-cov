@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        node: [20, 22, 24]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -40,6 +40,8 @@ jobs:
           --base HEAD
           --coverage coverage-cob/cobertura-coverage.xml
           --threshold 0
+      - run: pnpm --filter diff-cov-example-jest-app test:coverage
+      - run: node packages/cli/dist/index.js --cwd examples/jest-app --base HEAD --threshold 0
 
   commitlint:
     name: commitlint

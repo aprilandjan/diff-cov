@@ -86,8 +86,8 @@ describe('parseDiff', () => {
   it('keeps paths with spaces', () => {
     const patch = [
       'diff --git a/src/a b.ts b/src/a b.ts',
-      '--- a/src/a b.ts',
-      '+++ b/src/a b.ts',
+      '--- a/src/a b.ts\t',
+      '+++ b/src/a b.ts\t',
       '@@ -1,0 +1,1 @@',
       '+x',
       '',

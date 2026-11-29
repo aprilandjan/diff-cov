@@ -2,10 +2,15 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [],
+  "fixed": [["@diff-cov/core", "@diff-cov/cli", "@diff-cov/oxlint", "@diff-cov/eslint"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["diff-cov-example-vitest-app"]
+  "ignore": [
+    "diff-cov-example-vitest-app",
+    "diff-cov-example-jest-app",
+    "@diff-cov/vitest",
+    "@diff-cov/jest"
+  ]
 }

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runGit } from '@diff-cov/core'
+import { main } from '../src/cli.js'
 import { run } from '../src/run.js'
 
 async function makeRepo(): Promise<string> {
@@ -58,6 +59,32 @@ const cobertura = `<?xml version="1.0"?>
 describe('cli e2e', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    process.exitCode = undefined
+  })
+
+  it('runs the coverage command through main', async () => {
+    const root = await makeRepo()
+    await write(root, 'src/a.ts', 'line1\nline2\nline3\n')
+    await write(root, 'coverage/lcov.info', lcov)
+    const stdout = captureStdout()
+
+    await main([
+      'node',
+      'diff-cov',
+      '--cwd',
+      root,
+      '--base',
+      'HEAD',
+      '--scope',
+      'worktree',
+      '--coverage',
+      'coverage/lcov.info',
+      '--threshold',
+      '90',
+    ])
+
+    expect(process.exitCode).toBe(1)
+    expect(stdout.output()).toContain('Diff coverage 50.0% (1/2)')
   })
 
   it('measures a worktree diff from an lcov report', async () => {

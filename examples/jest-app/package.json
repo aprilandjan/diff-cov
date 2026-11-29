@@ -1,0 +1,13 @@
+{
+  "name": "diff-cov-example-jest-app",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "jest --coverage",
+    "test:coverage": "jest --coverage"
+  },
+  "devDependencies": {
+    "@diff-cov/jest": "workspace:*",
+    "jest": "30.5.2"
+  }
+}

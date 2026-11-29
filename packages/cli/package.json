@@ -51,8 +51,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "commander": "^15.1.0",
+    "commander": "^14.0.0",
     "@diff-cov/core": "workspace:*",
+    "@diff-cov/eslint": "workspace:*",
+    "@diff-cov/oxlint": "workspace:*",
     "picocolors": "^1.1.1",
     "tinyglobby": "^0.2.17"
   },

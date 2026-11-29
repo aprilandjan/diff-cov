@@ -6,7 +6,9 @@
     "moduleResolution": "NodeNext",
     "baseUrl": ".",
     "paths": {
-      "@diff-cov/core": ["./packages/core/src/index.ts"]
+      "@diff-cov/core": ["./packages/core/src/index.ts"],
+      "@diff-cov/eslint": ["./packages/eslint/src/index.ts"],
+      "@diff-cov/oxlint": ["./packages/oxlint/src/index.ts"]
     },
     "strict": true,
     "noUncheckedIndexedAccess": true,

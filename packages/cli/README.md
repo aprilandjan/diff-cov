@@ -29,6 +29,34 @@ npx @diff-cov/cli --base origin/main
 npx @diff-cov/cli --base auto --threshold 90
 ```
 
+## Diff-scoped lint
+
+```bash
+diff-cov oxlint --base stable --scope worktree --fail-on error
+diff-cov eslint --base stable --scope worktree --fail-on error
+```
+
+The linter scans the whole project; only findings whose range intersects a
+changed line are reported. `--severity` controls the report (`warning` by
+default), `--fail-on` controls the exit code (`error` by default, or `warning` /
+`none`). `--base all` skips the diff filter and still respects `--fail-on`.
+
+`--input <path>` reads an existing SARIF (oxlint) or ESLint JSON report instead
+of spawning the linter.
+
+CI uses `--scope committed` with the pull request base SHA:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- run: pnpm exec diff-cov oxlint \
+    --base "${{ github.event.pull_request.base.sha }}" \
+    --scope committed \
+    --fail-on error \
+    --github
+```
+
 ## Base modes
 
 - `--base auto` (default): the closest remote-tracking ancestor. This answers

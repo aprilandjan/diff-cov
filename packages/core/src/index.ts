@@ -1,5 +1,15 @@
 export { collectDiffCoverage, type CollectDiffCoverageOptions } from './collect.js'
 export { collectChanges, parseDiff, type CollectChangesOptions } from './diff.js'
+export {
+  buildChangedLineIndex,
+  hasBlockingFindings,
+  intersectsChangedLines,
+  meetsSeverity,
+  severityRank,
+  type ChangedLineIndex,
+  type Finding,
+  type Severity,
+} from './findings.js'
 export { loadConfig, validateConfig, type DiffCovConfig } from './config.js'
 export { DiffCovError } from './errors.js'
 export { formatReport } from './format.js'

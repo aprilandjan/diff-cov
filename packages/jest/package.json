@@ -1,0 +1,62 @@
+{
+  "name": "@diff-cov/jest",
+  "version": "0.2.1",
+  "description": "Jest reporter for diff coverage.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aprilandjan/diff-cov.git",
+    "directory": "packages/jest"
+  },
+  "homepage": "https://github.com/aprilandjan/diff-cov#readme",
+  "bugs": {
+    "url": "https://github.com/aprilandjan/diff-cov/issues"
+  },
+  "keywords": [
+    "coverage",
+    "diff",
+    "jest",
+    "reporter"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@diff-cov/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "jest": ">=29 <31"
+  },
+  "devDependencies": {
+    "@jest/reporters": "30.5.2",
+    "@jest/test-result": "30.5.2",
+    "@jest/types": "30.5.1",
+    "jest": "30.5.2",
+    "tsup": "^9.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "4.1.9"
+  }
+}
