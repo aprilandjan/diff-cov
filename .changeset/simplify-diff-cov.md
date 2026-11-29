@@ -1,7 +1,6 @@
 ---
 '@diff-cov/core': minor
 '@diff-cov/cli': minor
-'@diff-cov/vitest': minor
 ---
 
 The coverage report is now the source of truth. Changed files absent from the
