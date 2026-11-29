@@ -1,5 +1,9 @@
 # @diff-cov/jest
 
+> **Legacy.** Kept for existing setups. New projects should use the CLI coverage
+> gate: run the tests with coverage, then `diff-cov`. See
+> [legacy reporters](https://github.com/aprilandjan/diff-cov/blob/main/docs/reporters.md).
+
 Jest reporter for diff coverage.
 
 ```bash
