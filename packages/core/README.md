@@ -63,6 +63,13 @@ const findings: Finding[] = [
 console.log(findings.filter((finding) => intersectsChangedLines(finding, changed)))
 ```
 
+For aggregate rules, `filterAggregateFindings` compares metrics on the head and base
+findings and returns the findings to keep (new or worsened) and suppress. Its
+`DEFAULT_AGGREGATE_RULES` registry covers `max-lines`, `max-classes-per-file`,
+`complexity`, `sonarjs/cognitive-complexity`, `max-lines-per-function`,
+`max-statements`, `max-depth` and `max-params`. `parseDiff` records unified diff
+hunks and `mapHeadSpanToBase` maps head line ranges back to base coordinates.
+
 The coverage metric is defined in
 [docs/metric.md](https://github.com/aprilandjan/diff-cov/blob/main/docs/metric.md).
 

@@ -85,6 +85,13 @@ a changed line are reported. `--severity` controls the report (`warning` by defa
 `--fail-on` controls the exit code (`error` by default; `warning` and `none` are
 also valid).
 
+Presets also compare aggregate rules (`max-lines`, `complexity`, cognitive
+complexity, and similar file- or function-scoped rules) by metric against the base
+version. New or worsened violations are reported with a delta; unchanged or
+improved ones are suppressed. Use `--no-worsen-only` to disable this, or set
+`worsenOnly` in `diff-cov.config.*`. See the
+[lint guide](https://github.com/aprilandjan/diff-cov/blob/main/docs/lint.md#worsen-only-aggregate-rules).
+
 ## Run a custom command
 
 ```bash

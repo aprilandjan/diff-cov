@@ -5,10 +5,13 @@ import {
   buildChangedLineIndex,
   collectChanges,
   collectStagedChanges,
+  filterAggregateFindings,
   getRepoRoot,
   hasBlockingFindings,
   intersectsChangedLines,
   meetsSeverity,
+  normalizeRuleId,
+  resolveAggregateRules,
   resolveBase,
   type BaseSpec,
   type ChangedFile,
@@ -22,6 +25,12 @@ import type { ReportKind } from './detect.js'
 
 export type LintScope = Scope | 'staged'
 
+export type LintBaseLoader = (
+  files: ChangedFile[],
+  baseRef: string,
+  context: LintFilterContext,
+) => Promise<Finding[]>
+
 export interface LintFilterOptions {
   cwd: string
   base?: BaseSpec | 'all'
@@ -34,6 +43,10 @@ export interface LintFilterOptions {
   verbose?: boolean
   /** Directory relative finding paths are resolved against. Defaults to `cwd`. */
   reportCwd?: string
+  /** Enable worsen-only comparison for aggregate rules (boolean or rule list). */
+  worsenOnly?: boolean | string[]
+  /** Lazily scans the base version of changed files that have aggregate-rule findings. */
+  loadBase?: LintBaseLoader
 }
 
 export interface LintReport {
@@ -126,9 +139,59 @@ export async function runLintFilter(
   }))
 
   const index = buildChangedLineIndex(changedFiles)
-  const changed = scoped
-    ? findings.filter((finding) => intersectsChangedLines(finding, index))
-    : findings
+  const changedByPath = new Map(changedFiles.map((file) => [file.path, file]))
+  const baseRef = staged ? 'HEAD' : (resolvedBase?.mergeBase ?? null)
+  const aggregateRules =
+    scoped && options.loadBase && options.worsenOnly !== false
+      ? resolveAggregateRules(options.worsenOnly)
+      : new Map()
+
+  let changed: Finding[]
+  let worsenOnlySuppressed = 0
+
+  if (!scoped) {
+    changed = findings
+  } else if (aggregateRules.size > 0 && baseRef && options.loadBase) {
+    const regularKept: Finding[] = []
+    const aggregateCandidates: Finding[] = []
+    const filesNeedingBase = new Map<string, ChangedFile>()
+
+    for (const finding of findings) {
+      const changedFile = changedByPath.get(finding.file)
+      if (changedFile && aggregateRules.has(normalizeRuleId(finding.rule))) {
+        aggregateCandidates.push(finding)
+        if (changedFile.status !== 'added') {
+          filesNeedingBase.set(changedFile.path, changedFile)
+        }
+      } else if (intersectsChangedLines(finding, index)) {
+        regularKept.push(finding)
+      }
+    }
+
+    if (aggregateCandidates.length > 0) {
+      let baseFindings: Finding[] = []
+      if (filesNeedingBase.size > 0) {
+        if (options.verbose) {
+          process.stderr.write(
+            `diff-cov: worsen-only base=${baseRef.slice(0, 7)} files=${filesNeedingBase.size}\n`,
+          )
+        }
+        baseFindings = await options.loadBase([...filesNeedingBase.values()], baseRef, { root })
+      }
+      const aggregateResult = filterAggregateFindings({
+        headFindings: aggregateCandidates,
+        baseFindings,
+        changedFiles,
+        rules: aggregateRules,
+      })
+      worsenOnlySuppressed = aggregateResult.suppressed.length
+      changed = [...regularKept, ...aggregateResult.kept]
+    } else {
+      changed = regularKept
+    }
+  } else {
+    changed = findings.filter((finding) => intersectsChangedLines(finding, index))
+  }
 
   if (changed.length === 0 && findings.length > 0 && allFindingsMissing(findings, root)) {
     process.stderr.write(
@@ -169,6 +232,7 @@ export async function runLintFilter(
         color: options.color,
         changedFiles: changedFiles.length,
         suppressed: findings.length - changed.length,
+        worsenOnlySuppressed,
       }),
     )
   }
@@ -200,7 +264,7 @@ function allFindingsMissing(findings: Finding[], root: string): boolean {
   return seen.size > 0
 }
 
-function toRepoPath(root: string, file: string, reportCwd: string): string {
+export function toRepoPath(root: string, file: string, reportCwd: string): string {
   const absolute = isAbsolute(file) ? file : resolve(reportCwd, file)
   return relative(normalizePath(root), normalizePath(absolute)).split(sep).join('/')
 }
