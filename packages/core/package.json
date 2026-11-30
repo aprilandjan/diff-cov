@@ -1,6 +1,6 @@
 {
   "name": "@diff-cov/core",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Git diff and changed-line primitives for diff-scoped quality checks.",
   "type": "module",
   "license": "MIT",
