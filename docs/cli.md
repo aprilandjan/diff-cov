@@ -154,10 +154,10 @@ Lint and run:
 | `1`  | At least one blocking finding                        |
 | `2`  | Usage, git, report, spawn, or linter execution error |
 
-A linter's non-zero findings exit is not propagated. Only a missing or invalid
-report, a spawn failure, or a known fatal exit code maps to `2`. With no changed
-lines, `run` skips the command and report entirely; `lint` still validates its
-report.
+A linter's non-zero findings exit is not propagated. A missing or invalid report, a
+stale report file, a missing `--run-cwd`, a spawn failure, or a known fatal exit code
+maps to `2`. With no changed lines, `run` skips the command and report entirely;
+`lint` still validates its report.
 
 ## Examples
 

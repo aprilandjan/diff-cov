@@ -287,8 +287,9 @@ Exit codes:
 | `1`  | At least one blocking finding                        |
 | `2`  | Usage, git, report, spawn, or linter execution error |
 
-A non-zero linter exit with a valid report is not an error. Only a missing or
-invalid report, a spawn failure, or a known fatal exit code maps to `2`.
+A non-zero linter exit with a valid report is not an error. A missing or invalid
+report, a stale report file, a missing `--run-cwd`, a spawn failure, or a known fatal
+exit code maps to `2`.
 
 When the diff has no changed lines, both commands exit `0` without printing findings.
 `run` does not execute its command or read its report in that case; `lint` still
@@ -386,6 +387,8 @@ linter. DiffCov cannot distinguish those cases from the linter output.
 - `lint` resolves relative finding paths from the working directory (`--cwd`). A
   report produced elsewhere should contain absolute paths, or be read with the
   matching `--cwd`. `run` resolves report paths from its child cwd (`--run-cwd`).
+  If every finding resolves to a file missing from the repository, DiffCov prints a
+  warning so a path mismatch does not look like a clean change.
 
 For CI setup, see the [CI guide](ci.md). For the full flag list, see the
 [CLI reference](cli.md).

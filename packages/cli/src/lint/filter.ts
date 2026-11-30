@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import {
   DiffCovError,
@@ -129,6 +129,14 @@ export async function runLintFilter(
   const changed = scoped
     ? findings.filter((finding) => intersectsChangedLines(finding, index))
     : findings
+
+  if (changed.length === 0 && findings.length > 0 && allFindingsMissing(findings, root)) {
+    process.stderr.write(
+      `diff-cov: warning: all ${findings.length} finding(s) reference files missing ` +
+        `from the repository; check --cwd and the report paths.\n`,
+    )
+  }
+
   const reported = changed.filter((finding) => meetsSeverity(finding, severity))
   const blocking =
     failOn === 'none' ? [] : reported.filter((finding) => meetsSeverity(finding, failOn))
@@ -179,6 +187,17 @@ function emptySummary(scope: LintScope, resolvedBase: ResolvedBase | null): Lint
     blocking: 0,
     warning: null,
   }
+}
+
+function allFindingsMissing(findings: Finding[], root: string): boolean {
+  const seen = new Set<string>()
+  for (const finding of findings) {
+    if (seen.has(finding.file)) continue
+    seen.add(finding.file)
+    if (finding.file === '..' || finding.file.startsWith('../')) continue
+    if (existsSync(resolve(root, finding.file))) return false
+  }
+  return seen.size > 0
 }
 
 function toRepoPath(root: string, file: string, reportCwd: string): string {

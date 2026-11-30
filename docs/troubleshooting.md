@@ -118,6 +118,18 @@ A missing, empty, invalid or undetectable report exits `2` and prints the accept
 shapes. Check that the file actually contains the report and not a wrapper object
 or human-readable text.
 
+## `run` says the report file was not updated
+
+`--report-file` was already present before the command ran and was not rewritten.
+DiffCov rejects it so an old report cannot pass the gate. Delete the file before the
+command, make the command always write it, or use stream mode instead. In
+lint-staged, prefer stdout/stderr or separate report paths per task.
+
+## `run` says the working directory was not found
+
+`--run-cwd` is resolved from `--cwd`. Check the path, or omit `--run-cwd` to run in
+the working directory.
+
 ## `run` reports no valid output
 
 - Presets read their natural stream: `stdout` for ESLint and oxlint, `stderr` for

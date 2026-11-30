@@ -234,6 +234,34 @@ describe('lint command', () => {
     expect(stdout.output()).toContain('packages/app/src/a.js:2')
   })
 
+  it('warns when every finding resolves to a missing file', async () => {
+    const root = await makeRepo()
+    const packageDir = join(root, 'packages/app')
+    await write(root, 'packages/app/src/a.js', 'line1\n')
+    await commit(root, 'init')
+    await write(root, 'packages/app/src/a.js', 'line1\nline2\n')
+    await runGit(root, ['add', 'packages/app/src/a.js'])
+    await write(packageDir, 'report.sarif', sarif('pkg/src/a.js', [2]))
+    const stdout = captureStdout()
+    const stderr = captureStderr()
+
+    await main([
+      'node',
+      'diff-cov',
+      'lint',
+      '--cwd',
+      packageDir,
+      '--scope',
+      'staged',
+      '--report-file',
+      'report.sarif',
+    ])
+
+    expect(process.exitCode).toBe(0)
+    expect(stdout.output()).not.toContain('packages/app/src/a.js:2')
+    expect(stderr.output()).toContain('missing from the repository')
+  })
+
   it('filters staged lines and reports a null base', async () => {
     const root = await makeRepo()
     await write(root, 'src/a.ts', 'line1\n')

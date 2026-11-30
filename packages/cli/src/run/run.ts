@@ -96,7 +96,9 @@ async function collectPreset(
     linterArgs: options.linterArgs,
   })
   const execution = { program, args, cwd: runCwd }
-  if (options.verbose) process.stderr.write(`diff-cov: command=${commandLine(execution)}\n`)
+  if (options.verbose) {
+    process.stderr.write(`diff-cov: command=${commandLine(execution)} cwd=${execution.cwd}\n`)
+  }
 
   const result = await executeCommand(execution)
   assertSpawned(preset.tool, result)
@@ -147,7 +149,9 @@ async function collectCommand(
   const reportBefore = reportPath ? await stat(reportPath).catch(() => null) : null
 
   const execution = { program, args, cwd: runCwd }
-  if (options.verbose) process.stderr.write(`diff-cov: command=${commandLine(execution)}\n`)
+  if (options.verbose) {
+    process.stderr.write(`diff-cov: command=${commandLine(execution)} cwd=${execution.cwd}\n`)
+  }
 
   const result = await executeCommand(execution)
   assertSpawned(program, result)
@@ -194,6 +198,9 @@ async function collectCommand(
 
 function assertSpawned(tool: string, result: ExecutionResult): void {
   if (!result.error) return
+  if (result.error.code === 'EACCES') {
+    throw new DiffCovError(`Cannot execute ${tool}: permission denied.`, 'COMMAND_NOT_EXECUTABLE')
+  }
   throw new DiffCovError(
     `Cannot run ${tool}: ${result.error.message}. ` +
       `Install ${tool} in the project or add it to PATH.`,

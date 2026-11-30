@@ -284,6 +284,17 @@ describe('run presets', () => {
     expect(resolvePresetBinary('eslint', root)).toBe('eslint')
   })
 
+  it('reports a non-executable preset binary', async () => {
+    const root = await makeRepo()
+    await write(root, 'node_modules/.bin/eslint', '#!/bin/sh\nexit 0\n')
+    const stderr = captureStderr()
+
+    await main(['node', 'diff-cov', 'run', 'eslint', '--base', 'all', '--cwd', root])
+
+    expect(process.exitCode).toBe(2)
+    expect(stderr.output()).toContain('permission denied')
+  })
+
   it('finds a repo-root preset binary when the child cwd is a package', async () => {
     const root = await makeRepo()
     const bin = await writeFakeBin(root, 'eslint', '')

@@ -1,6 +1,17 @@
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('cross-spawn', () => {
+  const forbidden = () => {
+    throw new Error('diff-cov lint must not start a process')
+  }
+  return {
+    default: { spawn: forbidden, spawnSync: forbidden },
+    spawn: forbidden,
+    spawnSync: forbidden,
+  }
+})
+
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>()
   const forbidden = () => {
