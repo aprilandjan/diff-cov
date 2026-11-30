@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { defaultReportStream, fatalExitCodes, format, parse } from '../src/index.js'
 import { parseEslintJson } from '../src/json.js'
 
 const input = [
@@ -92,5 +93,12 @@ describe('parseEslintJson', () => {
       },
     ]
     expect(parseEslintJson(input, { cwd: '/repo' })[0]?.endLine).toBe(5)
+  })
+
+  it('exposes the parser metadata used by the CLI', () => {
+    expect(format).toBe('eslint-json')
+    expect(defaultReportStream).toBe('stdout')
+    expect(fatalExitCodes).toEqual([2])
+    expect(parse(JSON.stringify(input), { cwd: '/repo' })).toHaveLength(3)
   })
 })

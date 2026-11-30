@@ -1,9 +1,15 @@
 # RFC 0001: Diff-scoped lint checks
 
-- Status: Draft
+- Status: Implemented; CLI shape superseded by the 0.4 `lint` / `run` split
 - Date: 2026-11-28
 - Branch: `feat/diff-scoped-lint`
 
+> Current behavior, including `--scope staged`, the Stylelint parser and the
+> input-first `lint` command, lives in the [lint guide](../lint.md). The 0.4
+> redesign replaced the `oxlint` / `eslint` / `stylelint` subcommands with
+> `diff-cov lint --report-file <path|->` and `diff-cov run <preset> ...`. This RFC
+> records the original design.
+>
 > User documentation: [coverage](../coverage.md), [lint](../lint.md),
 > [CI](../ci.md), [CLI](../cli.md).
 

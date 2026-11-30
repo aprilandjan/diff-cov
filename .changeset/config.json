@@ -2,7 +2,15 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [["@diff-cov/core", "@diff-cov/cli", "@diff-cov/oxlint", "@diff-cov/eslint"]],
+  "fixed": [
+    [
+      "@diff-cov/core",
+      "@diff-cov/cli",
+      "@diff-cov/oxlint",
+      "@diff-cov/eslint",
+      "@diff-cov/stylelint"
+    ]
+  ],
   "linked": [],
   "access": "public",
   "baseBranch": "main",

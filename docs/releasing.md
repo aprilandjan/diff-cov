@@ -18,6 +18,11 @@ trusted publishing; no long-lived `NPM_TOKEN` is involved.
 A new trusted publisher connection must complete its first successful publish
 within two days, so create it when a version PR is ready to merge.
 
+npm requires a package to exist before a trusted publisher can be attached. A new
+package in the monorepo needs its first version published with a token, a local npm
+session, or `npm stage publish`; configure trusted publishing after that and before
+the next release.
+
 ## Flow
 
 1. A PR with a changeset is merged to `main`.

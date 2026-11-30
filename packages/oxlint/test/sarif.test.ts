@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { defaultReportStream, format, parse } from '../src/index.js'
 import { normalizeSarifUri, parseOxlintSarif } from '../src/sarif.js'
 
 const sarif = {
@@ -184,5 +185,11 @@ describe('parseOxlintSarif', () => {
   it('normalizes file URIs and percent escapes', () => {
     expect(normalizeSarifUri('file:///repo/src/a.ts')).toBe('/repo/src/a.ts')
     expect(normalizeSarifUri('src/a%20b.ts')).toBe('src/a b.ts')
+  })
+
+  it('exposes the parser metadata used by the CLI', () => {
+    expect(format).toBe('sarif')
+    expect(defaultReportStream).toBe('stdout')
+    expect(parse(JSON.stringify(sarif))).toHaveLength(2)
   })
 })

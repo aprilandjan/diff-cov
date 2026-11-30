@@ -41,7 +41,8 @@ Use Conventional Commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`,
 ## Changesets
 
 Add a changeset when a change affects the behavior of a published package
-(`packages/core`, `packages/cli`, or `packages/vitest`):
+(`packages/core`, `packages/cli`, `packages/eslint`, `packages/oxlint`,
+`packages/stylelint`, `packages/vitest`, or `packages/jest`):
 
 ```bash
 pnpm changeset

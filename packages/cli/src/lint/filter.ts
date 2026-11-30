@@ -1,10 +1,10 @@
-import { readFile } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import {
   DiffCovError,
   buildChangedLineIndex,
   collectChanges,
+  collectStagedChanges,
   getRepoRoot,
   hasBlockingFindings,
   intersectsChangedLines,
@@ -18,32 +18,49 @@ import {
   type Severity,
 } from '@diff-cov/core'
 import { formatGithub, formatJson, formatText, type LintSummary } from './format.js'
+import type { ReportKind } from './detect.js'
 
-export interface LintAdapter {
-  name: string
-  collect(options: { cwd: string; args?: string[] }): Promise<Finding[]>
-  parse(content: string, options: { cwd: string }): Finding[]
-}
+export type LintScope = Scope | 'staged'
 
-export interface LintRunOptions {
+export interface LintFilterOptions {
   cwd: string
-  adapter: LintAdapter
   base?: BaseSpec | 'all'
-  scope?: Scope
+  scope?: LintScope
   severity?: Severity
   failOn?: Severity | 'none'
-  input?: string
-  args?: string[]
   json?: boolean
   github?: boolean
   color: boolean
   verbose?: boolean
+  /** Directory relative finding paths are resolved against. Defaults to `cwd`. */
+  reportCwd?: string
 }
 
-export async function runLint(options: LintRunOptions): Promise<number> {
+export interface LintReport {
+  findings: Finding[]
+  /** Where the report came from: a file path, stdin, stdout, or stderr. */
+  source: string
+  format?: ReportKind
+  /** Exit code of the command that produced the report, when one ran. */
+  commandExitCode?: number | null
+  /** Directory the report's relative paths are based on. */
+  reportCwd?: string
+}
+
+export interface LintFilterContext {
+  root: string
+}
+
+export type LintReportLoader = (context: LintFilterContext) => Promise<LintReport>
+
+export async function runLintFilter(
+  options: LintFilterOptions,
+  load: LintReportLoader,
+): Promise<number> {
   const startCwd = resolve(options.cwd)
   const root = await getRepoRoot(startCwd)
   const scope = options.scope ?? 'worktree'
+  const staged = scope === 'staged'
   const severity = options.severity ?? 'warning'
   const failOn = options.failOn ?? 'error'
 
@@ -52,7 +69,10 @@ export async function runLint(options: LintRunOptions): Promise<number> {
   let resolvedBase: ResolvedBase | null = null
   let fallbackWarning: string | null = null
 
-  if (effectiveBase !== 'all') {
+  if (staged) {
+    // Staged scope is self-contained: HEAD against the index, no base resolution.
+    changedFiles = await collectStagedChanges(root)
+  } else if (effectiveBase !== 'all') {
     try {
       resolvedBase = await resolveBase(root, effectiveBase)
       changedFiles = await collectChanges(root, resolvedBase, { scope })
@@ -68,54 +88,48 @@ export async function runLint(options: LintRunOptions): Promise<number> {
   }
 
   if (options.verbose) {
+    const baseLabel = staged ? 'none (staged)' : effectiveBase
     process.stderr.write(
-      `diff-cov lint: base=${effectiveBase} scope=${scope} severity=${severity} failOn=${failOn}\n`,
+      `diff-cov: base=${baseLabel} scope=${scope} severity=${severity} failOn=${failOn}\n`,
     )
     for (const warning of resolvedBase?.warnings ?? []) {
-      process.stderr.write(`diff-cov lint: warning: ${warning}\n`)
+      process.stderr.write(`diff-cov: warning: ${warning}\n`)
     }
   }
 
   if (options.github && fallbackWarning) {
-    process.stderr.write(`diff-cov lint: warning: ${fallbackWarning}\n`)
+    process.stderr.write(`diff-cov: warning: ${fallbackWarning}\n`)
   }
 
-  let inputContent: string | null = null
-  if (options.input) {
-    const inputPath = isAbsolute(options.input) ? options.input : resolve(startCwd, options.input)
-    inputContent = await readFile(inputPath, 'utf8')
-  }
-  const inputFindings =
-    inputContent === null ? null : options.adapter.parse(inputContent, { cwd: root })
-
-  if (effectiveBase !== 'all' && changedFiles.length === 0) {
+  const scoped = staged || effectiveBase !== 'all'
+  if (scoped && changedFiles.length === 0) {
     if (options.json) {
-      const summary = emptySummary(scope, resolvedBase)
-      process.stdout.write(`${formatJson([], summary)}\n`)
+      process.stdout.write(`${formatJson([], emptySummary(scope, resolvedBase))}\n`)
     } else if (!options.github) {
       process.stdout.write('\n✔ no changed lines; nothing to check.\n')
     }
     return 0
   }
 
-  let findings: Finding[]
-  if (inputFindings !== null) {
-    findings = inputFindings
-  } else {
-    findings = await options.adapter.collect({ cwd: root, args: options.args })
+  const report = await load({ root })
+  const reportCwd = resolve(report.reportCwd ?? options.reportCwd ?? startCwd)
+
+  if (options.verbose) {
+    const format = report.format ? ` format=${report.format}` : ''
+    const exit = report.commandExitCode != null ? ` command-exit=${report.commandExitCode}` : ''
+    process.stderr.write(`diff-cov: report=${report.source}${format}${exit}\n`)
   }
 
-  findings = findings.map((finding) => ({
+  const findings = report.findings.map((finding) => ({
     ...finding,
-    file: toRepoPath(root, finding.file),
+    file: toRepoPath(root, finding.file, reportCwd),
   }))
 
   const index = buildChangedLineIndex(changedFiles)
-  const scoped =
-    effectiveBase === 'all'
-      ? findings
-      : findings.filter((finding) => intersectsChangedLines(finding, index))
-  const reported = scoped.filter((finding) => meetsSeverity(finding, severity))
+  const changed = scoped
+    ? findings.filter((finding) => intersectsChangedLines(finding, index))
+    : findings
+  const reported = changed.filter((finding) => meetsSeverity(finding, severity))
   const blocking =
     failOn === 'none' ? [] : reported.filter((finding) => meetsSeverity(finding, failOn))
 
@@ -126,11 +140,11 @@ export async function runLint(options: LintRunOptions): Promise<number> {
       (a.startColumn ?? 0) - (b.startColumn ?? 0),
   )
 
-  const summary = {
-    base: resolvedBase?.ref ?? null,
-    mergeBase: resolvedBase?.mergeBase ?? null,
-    commits: resolvedBase?.distance ?? 0,
-    scope: effectiveBase === 'all' ? ('all' as const) : scope,
+  const summary: LintSummary = {
+    base: staged ? null : (resolvedBase?.ref ?? null),
+    mergeBase: staged ? null : (resolvedBase?.mergeBase ?? null),
+    commits: staged ? 0 : (resolvedBase?.distance ?? 0),
+    scope: staged ? 'staged' : effectiveBase === 'all' ? 'all' : scope,
     changedFiles: changedFiles.length,
     findings: reported.length,
     blocking: blocking.length,
@@ -146,7 +160,7 @@ export async function runLint(options: LintRunOptions): Promise<number> {
       formatText(reported, summary, {
         color: options.color,
         changedFiles: changedFiles.length,
-        suppressed: findings.length - scoped.length,
+        suppressed: findings.length - changed.length,
       }),
     )
   }
@@ -154,11 +168,11 @@ export async function runLint(options: LintRunOptions): Promise<number> {
   return hasBlockingFindings(reported, failOn) ? 1 : 0
 }
 
-function emptySummary(scope: Scope, resolvedBase: ResolvedBase | null): LintSummary {
+function emptySummary(scope: LintScope, resolvedBase: ResolvedBase | null): LintSummary {
   return {
-    base: resolvedBase?.ref ?? null,
-    mergeBase: resolvedBase?.mergeBase ?? null,
-    commits: resolvedBase?.distance ?? 0,
+    base: scope === 'staged' ? null : (resolvedBase?.ref ?? null),
+    mergeBase: scope === 'staged' ? null : (resolvedBase?.mergeBase ?? null),
+    commits: scope === 'staged' ? 0 : (resolvedBase?.distance ?? 0),
     scope,
     changedFiles: 0,
     findings: 0,
@@ -167,8 +181,8 @@ function emptySummary(scope: Scope, resolvedBase: ResolvedBase | null): LintSumm
   }
 }
 
-function toRepoPath(root: string, file: string): string {
-  const absolute = isAbsolute(file) ? file : resolve(root, file)
+function toRepoPath(root: string, file: string, reportCwd: string): string {
+  const absolute = isAbsolute(file) ? file : resolve(reportCwd, file)
   return relative(normalizePath(root), normalizePath(absolute)).split(sep).join('/')
 }
 

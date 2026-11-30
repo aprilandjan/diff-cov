@@ -1,22 +1,33 @@
 # @diff-cov/oxlint
 
-Oxlint adapter for [diff-cov](https://github.com/aprilandjan/diff-cov).
+SARIF parser for [diff-cov](https://github.com/aprilandjan/diff-cov).
 
-This package is installed with `@diff-cov/cli`; you do not add it separately. The
-project still needs its own `oxlint` binary.
+The package only parses reports. It does not spawn oxlint. `@diff-cov/cli` includes
+it; you do not add it separately.
 
 ```bash
 pnpm add -D @diff-cov/cli oxlint
-pnpm exec diff-cov oxlint --base stable --fail-on error
+pnpm exec oxlint . --format sarif > oxlint.sarif || true
+pnpm exec diff-cov lint --report-file oxlint.sarif --base stable --fail-on error
 ```
 
-The adapter runs `oxlint <args> . --format sarif`, parses the SARIF regions, and
-returns `Finding[]` with paths relative to the working directory. The CLI makes
-them repository-relative and keeps only findings whose range intersects a changed
-line.
+SARIF output requires oxlint 1.63 or newer.
 
-`parse` and `collect` are exported for programmatic use. `--input report.sarif`
-reads an existing report without spawning oxlint.
+The parser reads standard SARIF from oxlint or any other SARIF producer. It returns
+`Finding[]` for results that have a rule id and a physical location, normalizing
+`file://` URIs and percent escapes. The CLI makes paths repository-relative and keeps
+only findings whose range intersects a changed line.
+
+Exports:
+
+- `format = 'sarif'`
+- `defaultReportStream = 'stdout'`
+- `parse(content)`
+- `parseOxlintSarif(input)`
+- `normalizeSarifUri(uri)`
+
+There are no fatal exit codes: oxlint uses exit `1` for both findings and
+configuration errors, so the `run` preset relies on report validity.
 
 See the [lint guide](https://github.com/aprilandjan/diff-cov/blob/main/docs/lint.md).
 

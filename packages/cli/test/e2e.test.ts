@@ -148,6 +148,38 @@ describe('cli e2e', () => {
     expect(stdout.output()).toContain('Diff coverage 50.0% (1/2)')
   })
 
+  it('rejects staged scope for coverage', async () => {
+    const root = await makeRepo()
+
+    await expect(
+      run({
+        cwd: root,
+        scope: 'staged',
+        coverage: ['coverage/lcov.info'],
+        threshold: 90,
+        color: false,
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_SCOPE' })
+  })
+
+  it('exits 2 when the coverage command is given staged scope', async () => {
+    const root = await makeRepo()
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+
+    await main([
+      'node',
+      'diff-cov',
+      '--cwd',
+      root,
+      '--scope',
+      'staged',
+      '--coverage',
+      'coverage/lcov.info',
+    ])
+
+    expect(process.exitCode).toBe(2)
+  })
+
   it('fails with exit code 3 when the report is missing', async () => {
     const root = await makeRepo()
     await write(root, 'src/a.ts', 'line1\nline2\n')

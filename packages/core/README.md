@@ -3,9 +3,10 @@
 Git diff and changed-line primitives for diff-scoped quality checks.
 
 This is the library behind `@diff-cov/cli`, `@diff-cov/oxlint`,
-`@diff-cov/eslint` and the legacy reporters. It resolves a base, collects the
-head-side added and modified lines, parses lcov/Cobertura reports, and exposes a
-shared `Finding` model plus range intersection for lint results.
+`@diff-cov/eslint`, `@diff-cov/stylelint` and the legacy reporters. It resolves a
+base, collects the head-side added and modified lines, parses lcov/Cobertura
+reports, and exposes a shared `Finding` model plus range intersection for lint
+results.
 
 ## Changed lines
 

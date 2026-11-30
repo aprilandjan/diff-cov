@@ -1,7 +1,7 @@
 {
   "name": "@diff-cov/oxlint",
   "version": "0.3.1",
-  "description": "Oxlint adapter for diff-scoped lint checks.",
+  "description": "SARIF report parser for diff-scoped lint checks.",
   "type": "module",
   "license": "MIT",
   "repository": {

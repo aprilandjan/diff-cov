@@ -178,6 +178,14 @@ export interface CollectChangesOptions {
   includeUntracked?: boolean
 }
 
+export async function collectStagedChanges(cwd: string): Promise<ChangedFile[]> {
+  const root = await getRepoRoot(cwd)
+  // Compare HEAD with the index. Unstaged edits and untracked files stay out, which
+  // is what a pre-commit hook and lint-staged operate on.
+  const patch = await runGit(root, [...DIFF_ARGS, '--cached'])
+  return mergeChangedFiles(parseDiff(patch))
+}
+
 export async function collectChanges(
   cwd: string,
   base: ResolvedBase,

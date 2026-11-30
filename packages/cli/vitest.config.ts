@@ -10,6 +10,7 @@ export default defineConfig({
       '@diff-cov/core': fileURLToPath(new URL('../core/src/index.ts', import.meta.url)),
       '@diff-cov/eslint': fileURLToPath(new URL('../eslint/src/index.ts', import.meta.url)),
       '@diff-cov/oxlint': fileURLToPath(new URL('../oxlint/src/index.ts', import.meta.url)),
+      '@diff-cov/stylelint': fileURLToPath(new URL('../stylelint/src/index.ts', import.meta.url)),
     },
   },
   test: {
