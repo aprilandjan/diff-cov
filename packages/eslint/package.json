@@ -1,6 +1,6 @@
 {
   "name": "@diff-cov/eslint",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "ESLint JSON report parser for diff-scoped lint checks.",
   "type": "module",
   "license": "MIT",
