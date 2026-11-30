@@ -1,23 +1,28 @@
 # @diff-cov/eslint
 
-ESLint adapter for [diff-cov](https://github.com/aprilandjan/diff-cov).
+ESLint JSON parser for [diff-cov](https://github.com/aprilandjan/diff-cov).
 
-This package is installed with `@diff-cov/cli`; you do not add it separately. The
-project still needs its own `eslint` binary.
+The package only parses reports. It does not spawn ESLint. `@diff-cov/cli` includes
+it; you do not add it separately.
 
 ```bash
 pnpm add -D @diff-cov/cli eslint
-pnpm exec diff-cov eslint --base stable --fail-on error
+pnpm exec eslint . --format json > eslint.json || true
+pnpm exec diff-cov lint --report-file eslint.json --base stable --fail-on error
 ```
 
-The adapter runs `eslint <args> . --format json`, parses the messages, and returns
-`Finding[]` with paths relative to the working directory. The CLI makes them
-repository-relative and keeps only findings whose range intersects a changed line.
+`parse(content, { cwd })` returns `Finding[]` with paths relative to `cwd`. The CLI
+makes them repository-relative and keeps only findings whose range intersects a
+changed line. The parser understands `eslint --format json`, including fatal parse
+errors (`ruleId: null`, `fatal: true`) and plugin rule ids.
 
-`parse` and `collect` are exported for programmatic use. `--input report.json`
-reads an existing report without spawning ESLint. Plugins such as
-`eslint-plugin-boundaries` are covered automatically because their diagnostics
-travel through ESLint's JSON output.
+Exports:
+
+- `format = 'eslint-json'`
+- `defaultReportStream = 'stdout'`
+- `fatalExitCodes = [2]`
+- `parse(content, { cwd })`
+- `parseEslintJson(input, { cwd })`
 
 See the [lint guide](https://github.com/aprilandjan/diff-cov/blob/main/docs/lint.md).
 

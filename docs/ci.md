@@ -7,6 +7,7 @@ hook, and in CI; only the base and scope change.
 
 | Event                    | Base                    | Scope       | What it checks                                                       |
 | ------------------------ | ----------------------- | ----------- | -------------------------------------------------------------------- |
+| Pre-commit (lint-staged) | —                       | `staged`    | The index, which is what the next commit contains                    |
 | Pre-push (local)         | `stable`                | `worktree`  | Everything since branching, including uncommitted and untracked work |
 | Pull request             | `pull_request.base.sha` | `committed` | The PR's net change                                                  |
 | Push to main             | `github.event.before`   | `committed` | The commits in this push                                             |
@@ -70,17 +71,36 @@ jobs:
           --scope committed
           --threshold 90
 
+      - name: Lint report
+        run: pnpm exec eslint . --format json --output-file eslint.json || true
+
       - name: Lint gate
         run: >-
-          pnpm exec diff-cov oxlint
+          pnpm exec diff-cov lint --report-file eslint.json
           --base "${{ github.event.pull_request.base.sha }}"
           --scope committed
           --fail-on error
           --github
 ```
 
-Swap `oxlint` for `eslint` if that is your linter. Use `--threshold 100` and
-`--per-file-threshold 100` for a strict coverage gate.
+Swap the report producer for Stylelint or oxlint; `lint` detects the schema. The
+report step uses `|| true` (or `continue-on-error`) because the linter exits non-zero
+when it finds problems in the rest of the repository. DiffCov treats a valid report
+as the gate.
+
+If the job does not have a separate lint step, use a preset instead:
+
+```yaml
+- name: Lint gate
+  run: >-
+    pnpm exec diff-cov run eslint
+    --base "${{ github.event.pull_request.base.sha }}"
+    --scope committed
+    --fail-on error
+    --github
+```
+
+Use `--threshold 100` and `--per-file-threshold 100` for a strict coverage gate.
 
 The coverage report must include every source file, including untested new files,
 or those files are invisible to the gate. See the
@@ -116,7 +136,7 @@ jobs:
           --scope committed
           --threshold 90
       - run: >-
-          pnpm exec diff-cov oxlint
+          pnpm exec diff-cov run oxlint
           --base "${{ github.event.before }}"
           --scope committed
           --fail-on error
@@ -124,6 +144,18 @@ jobs:
 
 The all-zero `before` is the first push of a new branch; skip it or handle it
 explicitly.
+
+For a separate report job, use the same input pattern as the pull request example
+(oxlint SARIF requires oxlint 1.63 or newer):
+
+```yaml
+- run: pnpm exec oxlint . --format sarif > oxlint.sarif || true
+- run: >-
+    pnpm exec diff-cov lint --report-file oxlint.sarif
+    --base "${{ github.event.before }}"
+    --scope committed
+    --fail-on error
+```
 
 ## GitLab merge request
 
@@ -140,7 +172,7 @@ quality-gates:
       --scope committed
       --threshold 90
     - >-
-      pnpm exec diff-cov oxlint
+      pnpm exec diff-cov run oxlint
       --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
       --scope committed
       --fail-on error
@@ -158,33 +190,40 @@ on:
     - cron: '0 3 * * 1'
 
 steps:
+  - run: pnpm exec oxlint . --format sarif > oxlint.sarif || true
   - run: >-
-      pnpm exec diff-cov oxlint
+      pnpm exec diff-cov lint --report-file oxlint.sarif
       --base all
       --fail-on none
       --json > lint-report.json
 ```
 
 `--fail-on none` is important: the whole repository includes historical findings.
+The `run` preset works too: `diff-cov run oxlint --base all --fail-on none --json`.
 
 ## Monorepos
 
 - Coverage: run from the package directory (`--cwd packages/app`) to measure only
   that package's files. The report must use paths resolvable from that directory.
-- Lint: adapters run at the repository root in v0.3.0. Use the linter's own nested
-  configuration to scope packages. A package-scoped lint target is future work.
+- Lint: `run` presets execute at the working directory (`--cwd`, or the invocation
+  directory) by default. Pass package paths as positional targets, or use
+  `--run-cwd packages/app` for a preset or custom command. `lint` resolves relative
+  finding paths from the working directory; use absolute paths in reports generated
+  elsewhere.
 
 ## Exit codes
 
 Coverage: `0` pass, `1` below threshold, `2` usage/git error, `3` report missing,
 stale or unreadable.
 
-Lint: `0` clean, `1` blocking findings, `2` usage/git/linter/input error.
+Lint: `0` clean or no changed lines, `1` blocking findings, `2` usage/git/report/
+spawn/linter execution error. A linter's non-zero findings exit is not propagated.
 
 ## No remote
 
-If the repository has no remote, lint falls back to `all` with a warning. Coverage
-needs a remote-tracking ref or an explicit `--base <ref>`.
+If the repository has no remote, lint with `stable` or `auto` falls back to `all`
+with a warning. `scope=staged` needs no remote. Coverage needs a remote-tracking ref
+or an explicit `--base <ref>`.
 
 ## Troubleshooting
 

@@ -24,7 +24,7 @@ export interface CliOptions {
   cwd?: string
   config?: string
   base?: BaseSpec
-  scope?: Scope
+  scope?: Scope | 'staged'
   coverage?: string[]
   threshold?: number
   perFileThreshold?: number
@@ -100,7 +100,14 @@ export async function run(options: CliOptions): Promise<number> {
   const rootConfig: DiffCovConfig = !options.config && cwd !== root ? await loadConfig(root) : {}
   const config: DiffCovConfig = { ...rootConfig, ...localConfig }
 
-  const scope: Scope = options.scope ?? config.scope ?? 'committed'
+  const requestedScope = options.scope ?? config.scope ?? 'committed'
+  if (requestedScope === 'staged') {
+    throw new DiffCovError(
+      'Coverage does not support --scope staged. Use diff-cov lint or diff-cov run.',
+      'BAD_SCOPE',
+    )
+  }
+  const scope: Scope = requestedScope
   const base: BaseSpec = options.base ?? config.base ?? 'auto'
   const coveragePatterns = options.coverage?.length
     ? options.coverage

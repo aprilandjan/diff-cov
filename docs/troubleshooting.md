@@ -61,17 +61,19 @@ DiffCov only sees findings the linter reports. Check:
 - the file is not ignored by the linter;
 - the extension has a configured parser/plugin;
 - the linter is actually running with the expected config;
+- the report is the one the gate read (`--verbose` prints the source);
 - the finding is on a changed line.
 
 Run the linter directly for comparison:
 
 ```bash
-oxlint . --format sarif
-eslint . --format json
+pnpm exec oxlint . --format sarif
+pnpm exec eslint . --format json
+pnpm exec stylelint "**/*.css" --formatter json
 ```
 
 Use `--base all` to remove the diff filter, and `--verbose` to print the effective
-settings and base warnings.
+settings, the report source and the command exit code.
 
 ## Lint warnings are hidden and do not block
 
@@ -84,11 +86,61 @@ you hide warnings with `--severity error`, they cannot block even with
 Running a formatter before the gate makes every line a change. Keep formatting in
 its own commit.
 
-## `--input` fails
+## lint-staged runs but nothing is reported
 
-- `oxlint` expects SARIF: `oxlint --format sarif`.
-- `eslint` expects JSON: `eslint --format json`.
-- A missing or invalid report exits `2`.
+Use `--scope staged`. It compares `HEAD` with the index and ignores unstaged edits.
+lint-staged appends staged paths to the command; DiffCov passes them to the linter as
+targets.
+
+```json
+{
+  "lint-staged": {
+    "*.{ts,tsx}": "diff-cov run eslint --scope staged --fail-on error"
+  }
+}
+```
+
+A finding still has to be on a staged line. Staging a file and then editing it again
+leaves the later edit outside the diff.
+
+## `lint` cannot detect the report
+
+`lint` detects the schema from the content. Accepted shapes:
+
+- ESLint JSON: an array of results with `filePath` and `messages`
+  (`eslint --format json`);
+- Stylelint JSON: an array of results with `source` and `warnings` or `parseErrors`
+  (`stylelint --formatter json`, written to stderr; use `--output-file` or `2>`);
+- SARIF: an object with `version` and `runs` (`oxlint --format sarif`);
+- an empty array: valid, no findings.
+
+A missing, empty, invalid or undetectable report exits `2` and prints the accepted
+shapes. Check that the file actually contains the report and not a wrapper object
+or human-readable text.
+
+## `run` says the report file was not updated
+
+`--report-file` was already present before the command ran and was not rewritten.
+DiffCov rejects it so an old report cannot pass the gate. Delete the file before the
+command, make the command always write it, or use stream mode instead. In
+lint-staged, prefer stdout/stderr or separate report paths per task.
+
+## `run` says the working directory was not found
+
+`--run-cwd` is resolved from `--cwd`. Check the path, or omit `--run-cwd` to run in
+the working directory.
+
+## `run` reports no valid output
+
+- Presets read their natural stream: `stdout` for ESLint and oxlint, `stderr` for
+  Stylelint. Use `--verbose` to see the command and exit code.
+- For a custom command, use `--report-stream` or `--report-file`. `auto` tries
+  stdout, then stderr.
+- A non-zero findings exit is fine when the report is valid. A spawn failure, missing
+  report or invalid report exits `2`; the message includes the command exit code and
+  a short output excerpt.
+- If the binary is missing, install the linter or add it to `PATH`. There is no
+  `npx -y` fallback.
 
 ## CI compares against the wrong base
 

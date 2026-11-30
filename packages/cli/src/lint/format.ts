@@ -5,7 +5,7 @@ export interface LintSummary {
   base: string | null
   mergeBase: string | null
   commits: number
-  scope: 'worktree' | 'committed' | 'all'
+  scope: 'worktree' | 'committed' | 'staged' | 'all'
   changedFiles: number
   findings: number
   blocking: number

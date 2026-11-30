@@ -1,5 +1,10 @@
 export { collectDiffCoverage, type CollectDiffCoverageOptions } from './collect.js'
-export { collectChanges, parseDiff, type CollectChangesOptions } from './diff.js'
+export {
+  collectChanges,
+  collectStagedChanges,
+  parseDiff,
+  type CollectChangesOptions,
+} from './diff.js'
 export {
   buildChangedLineIndex,
   hasBlockingFindings,

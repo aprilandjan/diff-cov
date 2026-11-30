@@ -53,12 +53,19 @@ CLI flags override the config file.
 Lint has no `diff-cov` config file. Use flags:
 
 ```bash
-diff-cov oxlint --base stable --scope worktree --fail-on error
+diff-cov run eslint --base stable --scope worktree --fail-on error
+diff-cov run stylelint --scope staged --fail-on error
+diff-cov lint --report-file eslint.json --scope staged --fail-on error
 ```
 
-Rules, plugins, ignore patterns, parser settings and target directories belong to
-the linter's own configuration (`.oxlintrc.json`, `oxlint.config.ts`,
-`eslint.config.js`, and so on). DiffCov does not read or merge them.
+`--scope staged` is index-only and ignores `--base`; it is what lint-staged should
+use. Coverage does not accept it.
+
+Report input is content-detected; there is no format key or format flag. Rules,
+plugins, ignore patterns, parser settings and target directories belong to the
+linter's own configuration (`.oxlintrc.json`, `oxlint.config.ts`,
+`eslint.config.js`, `stylelint.config.js`, and so on). DiffCov does not read or
+merge them.
 
 ## Environment
 
@@ -66,8 +73,8 @@ DiffCov does not read environment variables for its own behavior. CI systems pas
 the base SHA through the shell, for example:
 
 ```bash
-diff-cov oxlint --base "$GITHUB_BASE_SHA" --scope committed
+diff-cov run oxlint --base "$GITHUB_BASE_SHA" --scope committed
 ```
 
-The linter itself may read its own environment; DiffCov passes the process
-environment through unchanged.
+The linter itself may read its own environment; `run` passes the process environment
+through unchanged, and `lint` reads only the report file or stdin.
