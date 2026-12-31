@@ -1,6 +1,6 @@
 {
   "name": "@diff-cov/cli",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Diff-scoped quality gates for tests and lint.",
   "type": "module",
   "license": "MIT",
