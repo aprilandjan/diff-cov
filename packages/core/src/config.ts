@@ -18,6 +18,8 @@ export interface DiffCovConfig {
   includeUntracked?: boolean
   advisory?: boolean
   report?: string | null
+  /** Enable worsen-only filtering for aggregate lint rules (boolean or rule list). */
+  worsenOnly?: boolean | string[]
 }
 
 const CONFIG_FILES = ['diff-cov.config.mjs', 'diff-cov.config.js', 'diff-cov.config.cjs']
@@ -33,6 +35,7 @@ const KEYS = new Set([
   'includeUntracked',
   'advisory',
   'report',
+  'worsenOnly',
 ])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -107,6 +110,19 @@ export function validateConfig(value: unknown, source: string): DiffCovConfig {
       invalid(source, '"report" must be a string or null')
     }
     config.report = value.report
+  }
+  if (value.worsenOnly !== undefined) {
+    if (typeof value.worsenOnly === 'boolean') {
+      config.worsenOnly = value.worsenOnly
+    } else if (
+      Array.isArray(value.worsenOnly) &&
+      value.worsenOnly.length > 0 &&
+      value.worsenOnly.every((item) => typeof item === 'string' && item.trim().length > 0)
+    ) {
+      config.worsenOnly = value.worsenOnly
+    } else {
+      invalid(source, '"worsenOnly" must be a boolean or a non-empty array of strings')
+    }
   }
 
   return config

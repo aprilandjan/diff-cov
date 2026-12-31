@@ -24,6 +24,13 @@ function escapeProperty(value: string): string {
   return escapeData(value).replace(/:/g, '%3A').replace(/,/g, '%2C')
 }
 
+function formatDelta(finding: Finding): string {
+  if (!finding.delta) return ''
+  const diff = finding.delta.after - finding.delta.before
+  const sign = diff >= 0 ? `+${diff}` : String(diff)
+  return ` [${finding.delta.before} → ${finding.delta.after} (${sign})]`
+}
+
 export function formatGithub(findings: Finding[]): string {
   const output = findings
     .map((finding) => {
@@ -32,7 +39,7 @@ export function formatGithub(findings: Finding[]): string {
       const column = finding.startColumn ?? 1
       const endColumn = finding.endColumn ?? column
       const file = escapeProperty(finding.file)
-      const message = escapeData(`${finding.message} (${finding.rule})`)
+      const message = escapeData(`${finding.message}${formatDelta(finding)} (${finding.rule})`)
       return `::${level} file=${file},line=${finding.startLine},endLine=${endLine},col=${column},endColumn=${endColumn}::${message}`
     })
     .join('\n')
@@ -42,7 +49,12 @@ export function formatGithub(findings: Finding[]): string {
 export function formatText(
   findings: Finding[],
   summary: LintSummary,
-  options: { color: boolean; changedFiles: number; suppressed: number },
+  options: {
+    color: boolean
+    changedFiles: number
+    suppressed: number
+    worsenOnlySuppressed?: number
+  },
 ): string {
   const lines: string[] = []
   const paint = (severity: Finding['severity'], text: string) => {
@@ -52,7 +64,7 @@ export function formatText(
   for (const finding of findings) {
     const location = `${finding.file}:${finding.startLine}:${finding.startColumn ?? 1}`
     lines.push(
-      `${location}  ${paint(finding.severity, finding.severity)}  ${finding.message}  ${finding.rule}`,
+      `${location}  ${paint(finding.severity, finding.severity)}  ${finding.message}${formatDelta(finding)}  ${finding.rule}`,
     )
   }
 
@@ -71,8 +83,13 @@ export function formatText(
   lines.push(`  ${scope}, ${options.changedFiles} changed file(s)`)
 
   if (summary.warning) lines.push(`  warning: ${summary.warning}`)
-  if (options.suppressed > 0) {
-    lines.push(`  ${options.suppressed} pre-existing finding(s) not on changed lines`)
+  const worsenSuppressed = options.worsenOnlySuppressed ?? 0
+  const outsideChangedSuppressed = Math.max(0, options.suppressed - worsenSuppressed)
+  if (outsideChangedSuppressed > 0) {
+    lines.push(`  ${outsideChangedSuppressed} pre-existing finding(s) not on changed lines`)
+  }
+  if (worsenSuppressed > 0) {
+    lines.push(`  ${worsenSuppressed} pre-existing aggregate finding(s) unchanged or improved`)
   }
   return `${lines.join('\n')}\n`
 }

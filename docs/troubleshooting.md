@@ -62,7 +62,8 @@ DiffCov only sees findings the linter reports. Check:
 - the extension has a configured parser/plugin;
 - the linter is actually running with the expected config;
 - the report is the one the gate read (`--verbose` prints the source);
-- the finding is on a changed line.
+- the finding is on a changed line, or for preset aggregate rules the metric
+  worsened compared with the base.
 
 Run the linter directly for comparison:
 
@@ -74,6 +75,13 @@ pnpm exec stylelint "**/*.css" --formatter json
 
 Use `--base all` to remove the diff filter, and `--verbose` to print the effective
 settings, the report source and the command exit code.
+
+Preset runs enable worsen-only filtering for aggregate rules by default. An
+unchanged or improved aggregate finding (for example `max-lines` in an oversized
+file) is suppressed and counted in the summary. Use `--no-worsen-only` to see the
+legacy line-intersection result, or `worsenOnly` in the config to choose rules.
+If the base scan warns that it failed, the head findings are kept; run with
+`--verbose` to see the base command.
 
 ## Lint warnings are hidden and do not block
 

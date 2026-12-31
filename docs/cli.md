@@ -67,10 +67,21 @@ diff-cov run [options] -- <command...>
 
 ### Presets
 
-| Option               | Meaning                                             |
-| -------------------- | --------------------------------------------------- |
-| `--linter-arg <arg>` | Extra argument for the linter, repeatable           |
-| `--run-cwd <dir>`    | Child cwd; relative to `--cwd`; defaults to `--cwd` |
+| Option               | Meaning                                                      |
+| -------------------- | ------------------------------------------------------------ |
+| `--linter-arg <arg>` | Extra argument for the linter, repeatable                    |
+| `--run-cwd <dir>`    | Child cwd; relative to `--cwd`; defaults to `--cwd`          |
+| `--worsen-only`      | Compare aggregate rules by metric against the base (default) |
+| `--no-worsen-only`   | Disable worsen-only filtering and skip the base scan         |
+
+Worsen-only applies to `max-lines`, `max-classes-per-file`, `complexity`,
+`sonarjs/cognitive-complexity`, `max-lines-per-function`, `max-statements`,
+`max-depth` and `max-params` on changed files. It reports new or worsened findings,
+suppresses unchanged or improved ones, and adds `[before → after (+diff)]` to text and
+GitHub output plus a `delta` object to JSON. `worsenOnly` in `diff-cov.config.*`
+(`true`, `false`, or an array of rule IDs) controls the same behavior for presets;
+CLI flags override it. `lint`, custom commands and `--base all` do not run the
+worsen-only comparison.
 
 Preset commands:
 
@@ -132,8 +143,9 @@ a null base. It works without a remote. Coverage rejects it.
 Positional files after a preset are passed to the linter. lint-staged appends staged
 paths automatically.
 
-Lint does not read `diff-cov.config.*`. Its behavior is controlled by flags; rules,
-ignore patterns and target directories belong to the linter's own config.
+`lint` does not read `diff-cov.config.*`. Preset runs read only `worsenOnly` from the
+config files; lint behavior otherwise stays with flags, and rules, ignore patterns
+and target directories belong to the linter's own config.
 
 ## Exit codes
 

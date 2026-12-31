@@ -2,6 +2,11 @@ import type { ChangedFile } from './types.js'
 
 export type Severity = 'error' | 'warning'
 
+export interface FindingDelta {
+  before: number
+  after: number
+}
+
 export interface Finding {
   /** Repository-relative POSIX path. */
   file: string
@@ -15,6 +20,8 @@ export interface Finding {
   rule: string
   severity: Severity
   message: string
+  /** Metric delta when an aggregate rule worsened relative to the base. */
+  delta?: FindingDelta
 }
 
 export type ChangedLineIndex = Map<string, Set<number>>

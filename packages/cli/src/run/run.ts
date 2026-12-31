@@ -1,9 +1,17 @@
 import { stat } from 'node:fs/promises'
 import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { DiffCovError, type BaseSpec, type Severity } from '@diff-cov/core'
+import {
+  DiffCovError,
+  getRepoRoot,
+  loadConfig,
+  type BaseSpec,
+  type DiffCovConfig,
+  type Severity,
+} from '@diff-cov/core'
 import { parseReport } from '../lint/adapters.js'
 import { runLintFilter, type LintReport, type LintScope } from '../lint/filter.js'
+import { scanPresetBase } from './base-scan.js'
 import { buildPresetCommand, presets, type PresetName } from './presets.js'
 import { commandLine, executeCommand, type ExecutionResult } from './execute.js'
 import { readCommandReportFile, selectReportStream, type ReportStreamMode } from './report.js'
@@ -18,6 +26,7 @@ export interface RunInputOptions {
   github?: boolean
   color: boolean
   verbose?: boolean
+  worsenOnly?: boolean | string[]
   preset?: PresetName
   files: string[]
   linterArgs: string[]
@@ -27,9 +36,27 @@ export interface RunInputOptions {
   command?: string[]
 }
 
+async function resolveWorsenOnly(
+  options: RunInputOptions,
+  startCwd: string,
+): Promise<boolean | string[]> {
+  if (!options.preset) return false
+  if (options.worsenOnly !== undefined) return options.worsenOnly
+
+  const root = await getRepoRoot(startCwd).catch(() => null)
+  const localConfig = await loadConfig(startCwd)
+  const rootConfig: DiffCovConfig = root && root !== startCwd ? await loadConfig(root) : {}
+  const merged = { ...rootConfig, ...localConfig }
+  return merged.worsenOnly ?? true
+}
+
 export async function runLintRun(options: RunInputOptions): Promise<number> {
   const startCwd = resolve(options.cwd)
   validate(options)
+
+  const runCwd = options.runCwd ? resolve(startCwd, options.runCwd) : startCwd
+  const worsenOnly = await resolveWorsenOnly(options, startCwd)
+  const presetName = options.preset
 
   return runLintFilter(
     {
@@ -42,6 +69,19 @@ export async function runLintRun(options: RunInputOptions): Promise<number> {
       github: options.github,
       color: options.color,
       verbose: options.verbose,
+      worsenOnly,
+      ...(presetName && worsenOnly !== false
+        ? {
+            loadBase: (files, baseRef, { root }) =>
+              scanPresetBase(files, baseRef, {
+                preset: presetName,
+                root,
+                runCwd,
+                linterArgs: options.linterArgs,
+                verbose: options.verbose,
+              }),
+          }
+        : {}),
     },
     async ({ root }) => collectReport(options, root, startCwd),
   )

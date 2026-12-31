@@ -43,6 +43,7 @@ interface RunCliOptions extends SharedLintCliOptions {
   runCwd?: string
   reportStream?: string
   reportFile?: string
+  worsenOnly?: boolean
 }
 
 interface SharedResolved {
@@ -194,12 +195,18 @@ function addRunCommand(program: Command, rawCommand?: string[]): void {
     .option('--cwd <dir>', 'working directory')
     .option('--json', 'print filtered findings as JSON')
     .option('--no-color', 'disable color')
+    .option(
+      '--worsen-only',
+      'only report aggregate rules when metrics worsen vs base (default for presets)',
+    )
+    .option('--no-worsen-only', 'disable worsen-only filtering for aggregate rules')
     .option('--verbose', 'print extra diagnostics')
     .exitOverride()
     .addHelpText(
       'after',
       '\nExamples:\n' +
         '  diff-cov run eslint --base stable\n' +
+        '  diff-cov run oxlint --no-worsen-only\n' +
         '  diff-cov run stylelint --scope staged --fail-on error\n' +
         '  diff-cov run --scope staged -- pnpm --silent run lint:report\n',
     )
@@ -207,6 +214,7 @@ function addRunCommand(program: Command, rawCommand?: string[]): void {
       const shared = resolveShared(program, command, options)
       try {
         const args = resolveRunArguments(targets, rawCommand)
+        const worsenOnlyExplicit = command.getOptionValueSource('worsenOnly') === 'cli'
         process.exitCode = await runLintRun({
           cwd: shared.cwd,
           ...toLintOptions(options, shared),
@@ -217,6 +225,9 @@ function addRunCommand(program: Command, rawCommand?: string[]): void {
             ? { reportStream: options.reportStream as 'stdout' | 'stderr' | 'auto' }
             : {}),
           ...(options.reportFile !== undefined ? { reportFile: options.reportFile } : {}),
+          ...(worsenOnlyExplicit && options.worsenOnly !== undefined
+            ? { worsenOnly: options.worsenOnly }
+            : {}),
         })
       } catch (error) {
         handleError(error, shared.verbose)

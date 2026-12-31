@@ -66,6 +66,12 @@ pnpm exec diff-cov run eslint --base stable --scope worktree --fail-on error
 pnpm exec diff-cov run stylelint --base stable --scope worktree --fail-on error
 ```
 
+Presets compare aggregate rules (`max-lines`, `complexity`, cognitive complexity,
+and similar file- or function-scoped rules) by metric against the base instead of
+by line intersection. New or worsened violations are reported with a delta;
+unchanged or improved ones are suppressed. Use `--no-worsen-only` to disable it, or
+set `worsenOnly` in `diff-cov.config.*`. See the [lint guide](docs/lint.md).
+
 Pre-commit with lint-staged (`--scope staged` is index-only):
 
 ```json
@@ -124,6 +130,9 @@ See the [coverage guide](docs/coverage.md).
 - The changed set is the head-side added and modified lines. Deleted lines and
   pure renames contribute nothing.
 - A lint finding is reported when its source range intersects a changed line.
+  Preset runs instead compare built-in aggregate rules (such as `max-lines` and
+  `complexity`) by metric against the base, so only new or worsened violations are
+  reported.
 - A coverage line is counted when it is executable and changed.
 - There is no baseline file and no suppression count: the diff is the baseline.
 

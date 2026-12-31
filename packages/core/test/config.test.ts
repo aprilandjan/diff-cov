@@ -19,6 +19,7 @@ describe('validateConfig', () => {
           includeUntracked: true,
           advisory: true,
           report: 'coverage/diff-cov.json',
+          worsenOnly: ['max-lines', 'complexity'],
         },
         'test',
       ),
@@ -32,7 +33,13 @@ describe('validateConfig', () => {
       includeUntracked: true,
       advisory: true,
       report: 'coverage/diff-cov.json',
+      worsenOnly: ['max-lines', 'complexity'],
     })
+  })
+
+  it('accepts boolean worsenOnly', () => {
+    expect(validateConfig({ worsenOnly: false }, 'test')).toEqual({ worsenOnly: false })
+    expect(validateConfig({ worsenOnly: true }, 'test')).toEqual({ worsenOnly: true })
   })
 
   it('still accepts the deprecated perFile key', () => {
@@ -55,6 +62,9 @@ describe('validateConfig', () => {
     )
     expect(() => validateConfig({ scope: 'all' }, 'test')).toThrow(/committed/)
     expect(() => validateConfig({ advisory: 'yes' }, 'test')).toThrow(/boolean/)
+    expect(() => validateConfig({ worsenOnly: 'yes' }, 'test')).toThrow(/worsenOnly/)
+    expect(() => validateConfig({ worsenOnly: [] }, 'test')).toThrow(/worsenOnly/)
+    expect(() => validateConfig({ worsenOnly: [''] }, 'test')).toThrow(/worsenOnly/)
   })
 })
 

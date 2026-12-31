@@ -93,6 +93,51 @@ Files are positional. With no files, the preset uses `.` for ESLint and oxlint, 
 `--report-file` and `--report-stream` are not preset options. Presets already know
 where their report goes.
 
+### Worsen-only aggregate rules
+
+Line intersection does not work for rules whose findings describe a whole file or
+function. For example, `max-lines` reports the last line of the file, so growing an
+oversized file from a middle edit misses the finding; a full-span `complexity`
+finding can block an in-place bug fix inside an already complex function.
+
+Presets therefore enable **worsen-only** filtering for a built-in set of aggregate
+rules when a base is available:
+
+- File-scoped: `max-lines`, `max-classes-per-file`
+- Block-scoped: `complexity`, `sonarjs/cognitive-complexity`,
+  `max-lines-per-function`, `max-statements`, `max-depth`, `max-params`
+
+For these rules, DiffCov compares the finding's metric on the changed file with the
+same rule's finding on the base version instead of using line intersection:
+
+- A newly introduced violation is reported.
+- A worsened metric is reported with its delta, for example
+  `File has too many lines (560). [545 → 560 (+15)]`. JSON output includes
+  `delta: { before, after }`; GitHub annotations include the same suffix.
+- An unchanged or improved metric is suppressed and counted in the text summary.
+- A finding on a newly added file is always reported.
+- If the metric cannot be parsed from either message, the finding is kept
+  (fail-closed) so a regression is never silently dropped.
+
+The base comparison runs the same preset against the base contents in a temporary
+overlay only when a changed file actually has an aggregate finding on a non-added
+file. The base scan strips mutating and output flags (`--fix*`, `--cache*`, `-o`,
+`--output-file`, `--format`, `--formatter`) and keeps relative repository config
+paths in place. If the base scan fails or produces an unreadable report, DiffCov
+warns and keeps the head findings.
+
+Use `--worsen-only` to force the default for presets and `--no-worsen-only` to
+restore pure line-intersection filtering and skip the base scan. The config key
+`worsenOnly` sets the same behavior (`true`, `false`, or an array of rule IDs);
+CLI flags override it. Worsen-only applies only to preset runs that compare against
+a base. `diff-cov lint`, custom commands after `--`, and `--base all` keep pure
+line-intersection or whole-repository behavior.
+
+The aggregate registry is limited to the rules above. Rules must still be enabled
+in the linter's own config; DiffCov does not add or configure lint rules. The base
+scan uses the current linter configuration, so a change that only edits the linter
+config may compare head findings under the new config against base files.
+
 ### Fatal exits versus findings
 
 The linter's findings exit is not the gate. A valid report is filtered even when

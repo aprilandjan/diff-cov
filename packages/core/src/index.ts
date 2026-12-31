@@ -1,7 +1,20 @@
+export {
+  DEFAULT_AGGREGATE_RULE_MAP,
+  DEFAULT_AGGREGATE_RULES,
+  filterAggregateFindings,
+  isAggregateRule,
+  normalizeRuleId,
+  resolveAggregateRules,
+  type AggregateRuleSpec,
+  type AggregateScope,
+  type FilterAggregateInput,
+  type FilterAggregateResult,
+} from './aggregate.js'
 export { collectDiffCoverage, type CollectDiffCoverageOptions } from './collect.js'
 export {
   collectChanges,
   collectStagedChanges,
+  mapHeadSpanToBase,
   parseDiff,
   type CollectChangesOptions,
 } from './diff.js'
@@ -13,6 +26,7 @@ export {
   severityRank,
   type ChangedLineIndex,
   type Finding,
+  type FindingDelta,
   type Severity,
 } from './findings.js'
 export { loadConfig, validateConfig, type DiffCovConfig } from './config.js'

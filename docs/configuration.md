@@ -50,7 +50,23 @@ CLI flags override the config file.
 
 ## Lint gate
 
-Lint has no `diff-cov` config file. Use flags:
+`lint` and custom `run -- <command>` invocations use flags only. Preset runs also
+read `worsenOnly` from the same config files:
+
+```js
+export default {
+  worsenOnly: true, // default for presets; false disables, or list rule IDs
+}
+```
+
+| Key          | Type                | Meaning                                                 |
+| ------------ | ------------------- | ------------------------------------------------------- |
+| `worsenOnly` | boolean \| string[] | Compare aggregate lint rules against the base by metric |
+
+`worsenOnly: ['max-lines', 'complexity']` limits the comparison to those built-in
+rules. The default for presets is `true`. Explicit `--worsen-only` and
+`--no-worsen-only` flags override the config file. Other config keys do not affect
+the lint gate.
 
 ```bash
 diff-cov run eslint --base stable --scope worktree --fail-on error
@@ -59,7 +75,8 @@ diff-cov lint --report-file eslint.json --scope staged --fail-on error
 ```
 
 `--scope staged` is index-only and ignores `--base`; it is what lint-staged should
-use. Coverage does not accept it.
+use. Coverage does not accept it. See the [lint guide](lint.md#worsen-only-aggregate-rules)
+for which rules are aggregate and how comparison works.
 
 Report input is content-detected; there is no format key or format flag. Rules,
 plugins, ignore patterns, parser settings and target directories belong to the

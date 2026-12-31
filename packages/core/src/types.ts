@@ -20,6 +20,13 @@ export type Scope = 'committed' | 'worktree'
 
 export type ChangeStatus = 'added' | 'modified' | 'renamed'
 
+export interface DiffHunk {
+  oldStart: number
+  oldCount: number
+  newStart: number
+  newCount: number
+}
+
 export interface ChangedFile {
   /** Repository-relative POSIX path on the head side. */
   path: string
@@ -28,6 +35,8 @@ export interface ChangedFile {
   status: ChangeStatus
   /** Added line numbers on the head side. */
   added: Set<number>
+  /** Unified diff hunks mapping base line numbers to head line numbers. */
+  hunks?: DiffHunk[]
 }
 
 export interface CoverageSource {
