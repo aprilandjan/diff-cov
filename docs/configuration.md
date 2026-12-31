@@ -35,7 +35,7 @@ export default {
 
 | Key                | Type                      | Meaning                                             |
 | ------------------ | ------------------------- | --------------------------------------------------- |
-| `base`             | string                    | `auto`, `stable`, or an explicit ref                |
+| `base`             | string                    | `auto`, `stable`, `target`, or an explicit ref      |
 | `scope`            | `committed` \| `worktree` | Which side of the working tree counts               |
 | `coverage`         | string[]                  | Report paths or globs                               |
 | `threshold`        | number                    | Overall percentage, 0–100                           |
@@ -50,23 +50,26 @@ CLI flags override the config file.
 
 ## Lint gate
 
-`lint` and custom `run -- <command>` invocations use flags only. Preset runs also
-read `worsenOnly` from the same config files:
+`lint` and `run` read `base` from the same config files, and preset runs also read
+`worsenOnly`:
 
 ```js
 export default {
+  base: 'target', // CLI --base, then config.base, then "stable" for lint/run
   worsenOnly: true, // default for presets; false disables, or list rule IDs
 }
 ```
 
 | Key          | Type                | Meaning                                                 |
 | ------------ | ------------------- | ------------------------------------------------------- |
+| `base`       | string              | `auto`, `stable`, `target`, or an explicit ref          |
 | `worsenOnly` | boolean \| string[] | Compare aggregate lint rules against the base by metric |
 
-`worsenOnly: ['max-lines', 'complexity']` limits the comparison to those built-in
-rules. The default for presets is `true`. Explicit `--worsen-only` and
-`--no-worsen-only` flags override the config file. Other config keys do not affect
-the lint gate.
+`base: 'target'` reads the PR/MR target branch from common CI environment variables
+and falls back to `stable` with a warning locally. `worsenOnly: ['max-lines',
+'complexity']` limits the comparison to those built-in rules. The default for
+presets is `true`. Explicit `--base`, `--worsen-only` and `--no-worsen-only` flags
+override the config file. Other config keys do not affect the lint gate.
 
 ```bash
 diff-cov run eslint --base stable --scope worktree --fail-on error

@@ -64,7 +64,14 @@ pnpm exec diff-cov run oxlint --base stable --scope worktree --fail-on error
 # ESLint or Stylelint instead of oxlint
 pnpm exec diff-cov run eslint --base stable --scope worktree --fail-on error
 pnpm exec diff-cov run stylelint --base stable --scope worktree --fail-on error
+
+# CI: use the PR/MR target branch from GITHUB_BASE_REF, GitLab, Jenkins, etc.
+pnpm exec diff-cov run oxlint --base target --scope committed --fail-on error
 ```
+
+`--base target` resolves the target branch from common CI environment variables and
+falls back to `stable` with a warning locally. The same mode works for coverage and
+`diff-cov lint`.
 
 Presets compare aggregate rules (`max-lines`, `complexity`, cognitive complexity,
 and similar file- or function-scoped rules) by metric against the base instead of
