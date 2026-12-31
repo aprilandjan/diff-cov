@@ -190,7 +190,7 @@ Both `lint` and `run` accept:
 
 | Option               | Default    | Meaning                                                             |
 | -------------------- | ---------- | ------------------------------------------------------------------- |
-| `--base <ref>`       | `stable`   | `stable`, `auto`, an explicit ref, or `all`                         |
+| `--base <ref>`       | `stable`   | `stable`, `target`, `auto`, an explicit ref, or `all`               |
 | `--scope <scope>`    | `worktree` | `committed`, `worktree`, or `staged`                                |
 | `--severity <level>` | `warning`  | Minimum severity printed: `error` or `warning`                      |
 | `--fail-on <level>`  | `error`    | Minimum severity that exits non-zero: `error`, `warning`, or `none` |
@@ -350,13 +350,30 @@ pushed.
 remote not have yet". `--base all` skips the diff filter entirely; findings from the
 whole repository become candidates. It still respects `--fail-on`.
 
+`--base target` reads the PR/MR target branch from the CI environment and compares
+against that branch instead of guessing a trunk. It checks, in order:
+`GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, `CHANGE_TARGET`,
+`MR_TARGET_BRANCH`, `BITBUCKET_PR_DESTINATION_BRANCH`,
+`SYSTEM_PULLREQUEST_TARGETBRANCHNAME`. Values are trimmed and optional
+`refs/heads/` or `refs/remotes/` prefixes are removed. DiffCov prefers
+`origin/<branch>`, then a unique `<remote>/<branch>`, then an already
+remote-prefixed ref, then a local `<branch>`. If the target branch is missing
+locally the command exits `2` with a `git fetch` hint. Without a CI target variable
+it falls back to `stable` and prints a warning. `--base target` works in a shallow
+clone when the target ref and merge-base are already present.
+
+`lint` and `run` use `base` from `diff-cov.config.*` when `--base` is omitted;
+precedence is CLI `--base`, then `config.base`, then `stable`. `--scope staged`
+ignores both the flag and the config key.
+
 `--scope worktree` (local default) includes committed, staged, unstaged and
 untracked changes. `--scope committed` (recommended in CI) includes only committed
 changes. `--scope staged` includes only the index, which is the pre-commit and
 lint-staged view. It ignores `--base` and reports a null base.
 
-If the repository has no remote and the base is `stable` or `auto`, the command
-falls back to `all` and prints a warning. `--scope staged` never needs a remote.
+If the repository has no remote and the base is `stable`, `auto`, or `target`
+without a CI target variable, the command falls back to `all` and prints a warning.
+`--scope staged` never needs a remote.
 
 Coverage rejects `--scope staged`; use it only with `lint` or `run`.
 

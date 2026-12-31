@@ -9,12 +9,14 @@ import {
   getRepoRoot,
   hasBlockingFindings,
   intersectsChangedLines,
+  loadConfig,
   meetsSeverity,
   normalizeRuleId,
   resolveAggregateRules,
   resolveBase,
   type BaseSpec,
   type ChangedFile,
+  type DiffCovConfig,
   type Finding,
   type ResolvedBase,
   type Scope,
@@ -77,7 +79,17 @@ export async function runLintFilter(
   const severity = options.severity ?? 'warning'
   const failOn = options.failOn ?? 'error'
 
-  let effectiveBase: BaseSpec | 'all' = options.base ?? 'stable'
+  let effectiveBase: BaseSpec | 'all'
+  if (options.base !== undefined) {
+    effectiveBase = options.base
+  } else if (staged) {
+    effectiveBase = 'stable'
+  } else {
+    const canonicalStartCwd = normalizePath(startCwd)
+    const localConfig = await loadConfig(canonicalStartCwd)
+    const rootConfig: DiffCovConfig = root !== canonicalStartCwd ? await loadConfig(root) : {}
+    effectiveBase = { ...rootConfig, ...localConfig }.base ?? 'stable'
+  }
   let changedFiles: ChangedFile[] = []
   let resolvedBase: ResolvedBase | null = null
   let fallbackWarning: string | null = null
@@ -89,11 +101,14 @@ export async function runLintFilter(
     try {
       resolvedBase = await resolveBase(root, effectiveBase)
       changedFiles = await collectChanges(root, resolvedBase, { scope })
+      if (effectiveBase === 'target' && resolvedBase.mode !== 'target') {
+        fallbackWarning = resolvedBase.warnings[0] ?? null
+      }
     } catch (error) {
       const canFallback =
         error instanceof DiffCovError &&
         error.code === 'NO_REMOTE_REFS' &&
-        (effectiveBase === 'stable' || effectiveBase === 'auto')
+        (effectiveBase === 'stable' || effectiveBase === 'auto' || effectiveBase === 'target')
       if (!canFallback) throw error
       effectiveBase = 'all'
       fallbackWarning = 'No remote-tracking refs found; falling back to all findings.'
@@ -101,7 +116,11 @@ export async function runLintFilter(
   }
 
   if (options.verbose) {
-    const baseLabel = staged ? 'none (staged)' : effectiveBase
+    const baseLabel = staged
+      ? 'none (staged)'
+      : resolvedBase?.ref
+        ? `${effectiveBase} (${resolvedBase.ref})`
+        : effectiveBase
     process.stderr.write(
       `diff-cov: base=${baseLabel} scope=${scope} severity=${severity} failOn=${failOn}\n`,
     )
@@ -110,16 +129,23 @@ export async function runLintFilter(
     }
   }
 
-  if (options.github && fallbackWarning) {
+  if (
+    options.github &&
+    fallbackWarning &&
+    !(options.verbose && resolvedBase?.warnings.includes(fallbackWarning))
+  ) {
     process.stderr.write(`diff-cov: warning: ${fallbackWarning}\n`)
   }
 
   const scoped = staged || effectiveBase !== 'all'
   if (scoped && changedFiles.length === 0) {
     if (options.json) {
-      process.stdout.write(`${formatJson([], emptySummary(scope, resolvedBase))}\n`)
+      process.stdout.write(
+        `${formatJson([], emptySummary(scope, resolvedBase, fallbackWarning))}\n`,
+      )
     } else if (!options.github) {
       process.stdout.write('\n✔ no changed lines; nothing to check.\n')
+      if (fallbackWarning) process.stdout.write(`  warning: ${fallbackWarning}\n`)
     }
     return 0
   }
@@ -240,7 +266,11 @@ export async function runLintFilter(
   return hasBlockingFindings(reported, failOn) ? 1 : 0
 }
 
-function emptySummary(scope: LintScope, resolvedBase: ResolvedBase | null): LintSummary {
+function emptySummary(
+  scope: LintScope,
+  resolvedBase: ResolvedBase | null,
+  warning: string | null = null,
+): LintSummary {
   return {
     base: scope === 'staged' ? null : (resolvedBase?.ref ?? null),
     mergeBase: scope === 'staged' ? null : (resolvedBase?.mergeBase ?? null),
@@ -249,7 +279,7 @@ function emptySummary(scope: LintScope, resolvedBase: ResolvedBase | null): Lint
     changedFiles: 0,
     findings: 0,
     blocking: 0,
-    warning: null,
+    warning,
   }
 }
 

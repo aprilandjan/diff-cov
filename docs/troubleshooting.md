@@ -44,6 +44,14 @@ diff-cov --base <ref>
 Run `git fetch` locally. In CI, set `fetch-depth: 0` so merge-base history is
 available.
 
+With `--base target`, a missing target branch exits `2` with the exact `git fetch`
+command to run. No CI target variable locally falls back to `stable` with a warning.
+The target branch must exist under a remote-tracking ref or as a local branch; the
+mode works in a shallow clone when the target ref and merge-base are present.
+Check the provider's variable names if detection fails: `GITHUB_BASE_REF`,
+`CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, `CHANGE_TARGET`, `MR_TARGET_BRANCH`,
+`BITBUCKET_PR_DESTINATION_BRANCH`, or `SYSTEM_PULLREQUEST_TARGETBRANCHNAME`.
+
 ## Coverage gate passes but uncommitted changes are ignored
 
 The coverage command defaults to `--scope committed`. Use:

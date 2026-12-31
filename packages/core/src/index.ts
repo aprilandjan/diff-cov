@@ -35,6 +35,7 @@ export { formatReport } from './format.js'
 export {
   commitTime,
   countCommits,
+  detectCiTargetBranch,
   getCurrentBranch,
   getRemotes,
   getRepoRoot,
@@ -45,6 +46,7 @@ export {
   resolveBase,
   revParse,
   runGit,
+  type CiTargetBranch,
   type RemoteRef,
 } from './git.js'
 export { buildReport, type BuildReportOptions } from './report.js'

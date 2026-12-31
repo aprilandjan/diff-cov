@@ -17,21 +17,21 @@ Running `diff-cov` with no subcommand is the coverage gate.
 diff-cov [options]
 ```
 
-| Option                           | Default                                     | Meaning                                      |
-| -------------------------------- | ------------------------------------------- | -------------------------------------------- |
-| `--base <ref>`                   | `auto`                                      | `auto`, `stable`, or an explicit ref         |
-| `--scope <scope>`                | `committed`                                 | `committed` or `worktree`                    |
-| `--coverage <path>`              | `coverage/lcov.info` and Cobertura defaults | Report path or glob, repeatable              |
-| `--threshold <percent>`          | `90`                                        | Overall diff coverage threshold              |
-| `--per-file-threshold <percent>` | —                                           | Per-file threshold                           |
-| `--allow-stale`                  | false                                       | Accept a report older than the changed files |
-| `--advisory`                     | false                                       | Print failures but exit `0`                  |
-| `--json`                         | false                                       | Print the report as JSON                     |
-| `--report <path>`                | —                                           | Write the report to a file                   |
-| `--config <path>`                | auto-discovered                             | Config file                                  |
-| `--cwd <dir>`                    | current directory                           | Working directory                            |
-| `--no-color`                     | —                                           | Disable color                                |
-| `--verbose`                      | false                                       | Print extra diagnostics                      |
+| Option                           | Default                                     | Meaning                                        |
+| -------------------------------- | ------------------------------------------- | ---------------------------------------------- |
+| `--base <ref>`                   | `auto`                                      | `auto`, `stable`, `target`, or an explicit ref |
+| `--scope <scope>`                | `committed`                                 | `committed` or `worktree`                      |
+| `--coverage <path>`              | `coverage/lcov.info` and Cobertura defaults | Report path or glob, repeatable                |
+| `--threshold <percent>`          | `90`                                        | Overall diff coverage threshold                |
+| `--per-file-threshold <percent>` | —                                           | Per-file threshold                             |
+| `--allow-stale`                  | false                                       | Accept a report older than the changed files   |
+| `--advisory`                     | false                                       | Print failures but exit `0`                    |
+| `--json`                         | false                                       | Print the report as JSON                       |
+| `--report <path>`                | —                                           | Write the report to a file                     |
+| `--config <path>`                | auto-discovered                             | Config file                                    |
+| `--cwd <dir>`                    | current directory                           | Working directory                              |
+| `--no-color`                     | —                                           | Disable color                                  |
+| `--verbose`                      | false                                       | Print extra diagnostics                        |
 
 `--per-file` is a deprecated alias for `--per-file-threshold` and is hidden from
 help. Coverage rejects `--scope staged`.
@@ -124,7 +124,7 @@ diff-cov run --report-file .diff-cov/eslint.json -- pnpm run lint:report
 
 | Option               | Default           | Meaning                                                             |
 | -------------------- | ----------------- | ------------------------------------------------------------------- |
-| `--base <ref>`       | `stable`          | `stable`, `auto`, an explicit ref, or `all`                         |
+| `--base <ref>`       | `stable`          | `stable`, `target`, `auto`, an explicit ref, or `all`               |
 | `--scope <scope>`    | `worktree`        | `committed`, `worktree`, or `staged`                                |
 | `--severity <level>` | `warning`         | Minimum severity printed: `error` or `warning`                      |
 | `--fail-on <level>`  | `error`           | Minimum severity that exits non-zero: `error`, `warning`, or `none` |
@@ -143,9 +143,19 @@ a null base. It works without a remote. Coverage rejects it.
 Positional files after a preset are passed to the linter. lint-staged appends staged
 paths automatically.
 
-`lint` does not read `diff-cov.config.*`. Preset runs read only `worsenOnly` from the
-config files; lint behavior otherwise stays with flags, and rules, ignore patterns
-and target directories belong to the linter's own config.
+`lint` and `run` read `base` and (for presets) `worsenOnly` from
+`diff-cov.config.*` or `package.json#diffCov` when the matching flag is omitted.
+Precedence for `base` is CLI `--base`, then config `base`, then `stable`. Other lint
+behavior stays with flags, and rules, ignore patterns and target directories belong
+to the linter's own config.
+
+`--base target` resolves the CI PR/MR target branch from `GITHUB_BASE_REF`,
+`CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, `CHANGE_TARGET`, `MR_TARGET_BRANCH`,
+`BITBUCKET_PR_DESTINATION_BRANCH`, or `SYSTEM_PULLREQUEST_TARGETBRANCHNAME`. It
+prefers `origin/<branch>`, then a unique remote ref, then a remote-prefixed ref, then
+a local branch. A missing target branch exits `2` with a `git fetch` hint; without a
+CI target variable it falls back to `stable` with a warning. The mode also works in
+a shallow clone when the target ref and merge-base exist locally.
 
 ## Exit codes
 

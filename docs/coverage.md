@@ -78,6 +78,9 @@ pnpm exec diff-cov --scope worktree
 # branch against trunk instead of the closest remote ancestor
 pnpm exec diff-cov --base stable
 
+# CI: use the PR/MR target branch from GITHUB_BASE_REF, GitLab, Jenkins, etc.
+pnpm exec diff-cov --base target --scope committed
+
 # a specific comparison point
 pnpm exec diff-cov --base origin/main
 

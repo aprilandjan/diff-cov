@@ -18,6 +18,38 @@ export interface RemoteRef {
   date: number
 }
 
+export interface CiTargetBranch {
+  /** Normalized target branch name, stripped of refs/heads/ or refs/remotes/. */
+  branch: string
+  /** Environment variable that provided the target branch. */
+  envVar: string
+}
+
+const CI_TARGET_BRANCH_ENV_VARS = [
+  'GITHUB_BASE_REF',
+  'CI_MERGE_REQUEST_TARGET_BRANCH_NAME',
+  'CHANGE_TARGET',
+  'MR_TARGET_BRANCH',
+  'BITBUCKET_PR_DESTINATION_BRANCH',
+  'SYSTEM_PULLREQUEST_TARGETBRANCHNAME',
+] as const
+
+export function detectCiTargetBranch(env: NodeJS.ProcessEnv = process.env): CiTargetBranch | null {
+  for (const envVar of CI_TARGET_BRANCH_ENV_VARS) {
+    const raw = env[envVar]
+    if (!raw) continue
+    let branch = raw.trim()
+    if (branch.startsWith('refs/heads/')) {
+      branch = branch.slice('refs/heads/'.length)
+    } else if (branch.startsWith('refs/remotes/')) {
+      branch = branch.slice('refs/remotes/'.length)
+    }
+    branch = branch.trim()
+    if (branch) return { branch, envVar }
+  }
+  return null
+}
+
 export async function runGit(
   cwd: string,
   args: string[],
@@ -161,15 +193,82 @@ async function closestBase(
   return scored[0] ?? null
 }
 
+async function resolveTargetRef(root: string, branch: string): Promise<string | null> {
+  const remoteRefs = await listRemoteRefs(root)
+
+  const originMatch = remoteRefs.find((ref) => ref.name === `origin/${branch}`)
+  if (originMatch) return originMatch.name
+
+  const remoteMatches = remoteRefs.filter((ref) => {
+    const slash = ref.name.indexOf('/')
+    return slash >= 0 && ref.name.slice(slash + 1) === branch
+  })
+  if (remoteMatches.length === 1 && remoteMatches[0]) {
+    return remoteMatches[0].name
+  }
+
+  const directRemoteMatch = remoteRefs.find((ref) => ref.name === branch)
+  if (directRemoteMatch) return directRemoteMatch.name
+
+  if (await refExists(root, branch)) return branch
+
+  return null
+}
+
 export async function resolveBase(
   cwd: string,
   spec: BaseSpec,
   head = 'HEAD',
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<ResolvedBase> {
   const root = await getRepoRoot(cwd)
   const headSha = await revParse(root, head)
   if (!headSha) {
     throw new DiffCovError(`Cannot resolve revision ${head}.`, 'BAD_HEAD')
+  }
+
+  if (spec === 'target') {
+    const detected = detectCiTargetBranch(env)
+    if (!detected) {
+      const fallback = await resolveBase(root, 'stable', head, env)
+      const fallbackRef = fallback.ref ?? fallback.mergeBase.slice(0, 8)
+      return {
+        ...fallback,
+        warnings: [
+          `No CI PR/MR target branch env var found; falling back to stable (${fallbackRef}).`,
+          ...fallback.warnings,
+        ],
+      }
+    }
+
+    const matchedRef = await resolveTargetRef(root, detected.branch)
+    if (!matchedRef) {
+      const fetchTarget = detected.branch.startsWith('origin/')
+        ? detected.branch.slice('origin/'.length)
+        : detected.branch
+      throw new DiffCovError(
+        `Target branch "${detected.branch}" (from ${detected.envVar}) does not exist locally. ` +
+          `Run "git fetch origin ${fetchTarget}" or fetch the target branch before running diff-cov.`,
+        'BASE_NOT_FOUND',
+      )
+    }
+
+    const base = await mergeBase(root, matchedRef, headSha)
+    if (!base) {
+      throw new DiffCovError(
+        `No merge base between ${matchedRef} (from ${detected.envVar}) and ${head}.`,
+        'NO_MERGE_BASE',
+      )
+    }
+
+    return {
+      mode: 'target',
+      ref: matchedRef,
+      mergeBase: base,
+      head: headSha,
+      distance: await countCommits(root, base, headSha),
+      warnings: [],
+    }
   }
 
   if (spec !== 'auto' && spec !== 'stable') {

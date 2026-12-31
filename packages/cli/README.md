@@ -103,7 +103,11 @@ stdout|stderr|auto` selects the report stream (`auto` tries stdout, then stderr)
 `--report-file <path>` reads a file the command writes. The schema is detected from
 the content, and a non-zero command exit is ignored when the report is valid.
 
-Defaults for presets: `base=stable`, `scope=worktree`.
+Defaults for presets: `base=stable`, `scope=worktree`. Use `--base target` to read
+the PR/MR target branch from common CI environment variables (GitHub Actions,
+GitLab, Jenkins, CODING, Bitbucket, Azure Pipelines); locally it falls back to
+`stable` with a warning. `lint` and `run` also honor `base` from
+`diff-cov.config.*` or `package.json#diffCov` when `--base` is omitted.
 
 ## Coverage gate
 

@@ -1,6 +1,6 @@
-export type BaseSpec = 'auto' | 'stable' | (string & {})
+export type BaseSpec = 'auto' | 'stable' | 'target' | (string & {})
 
-export type BaseMode = 'branch' | 'auto' | 'stable'
+export type BaseMode = 'branch' | 'auto' | 'stable' | 'target'
 
 export interface ResolvedBase {
   /** How the base was chosen. */

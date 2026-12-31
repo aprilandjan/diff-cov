@@ -13,7 +13,7 @@ results.
 ```ts
 import { collectChanges, resolveBase, runGit } from '@diff-cov/core'
 
-const base = await resolveBase(process.cwd(), 'stable')
+const base = await resolveBase(process.cwd(), 'stable') // or 'target' in CI
 const changes = await collectChanges(process.cwd(), base, { scope: 'worktree' })
 
 for (const file of changes) {

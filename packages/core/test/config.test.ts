@@ -42,6 +42,10 @@ describe('validateConfig', () => {
     expect(validateConfig({ worsenOnly: true }, 'test')).toEqual({ worsenOnly: true })
   })
 
+  it('accepts target as a base spec', () => {
+    expect(validateConfig({ base: 'target' }, 'test')).toEqual({ base: 'target' })
+  })
+
   it('still accepts the deprecated perFile key', () => {
     expect(validateConfig({ perFile: 80 }, 'test')).toEqual({ perFile: 80 })
   })

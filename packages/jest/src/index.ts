@@ -21,7 +21,7 @@ import {
 } from '@diff-cov/core'
 
 export interface DiffCovJestReporterOptions {
-  /** Base ref, "auto" or "stable". Defaults to the config file, then "auto". */
+  /** Base ref, "auto", "stable", or "target". Defaults to the config file, then "auto". */
   base?: BaseSpec
   /** Total threshold. Defaults to the config file, then 0 (report only). */
   threshold?: number
