@@ -1,5 +1,12 @@
 # @diff-cov/stylelint
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies [f49205e]
+  - @diff-cov/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes
